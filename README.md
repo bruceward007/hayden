@@ -1,0 +1,27 @@
+# HAYDEN smart home app
+
+A custom app for phones (iPhone and Android) and PCs that runs on top of Home Assistant.
+
+## How it fits together
+- **Home box** (Intel N150 mini PC) runs Home Assistant OS. Home Assistant talks to the devices.
+- **This app** is a web app that installs like a normal app (PWA). It signs in through Home Assistant's own
+  login page, so users, passwords and permissions are managed in Home Assistant. The app stores only a revocable token.
+- **Tailscale** links every phone and PC to the home box from any network. No ports are opened on the router.
+
+## Status
+- [x] Sign-in via Home Assistant, live dashboard, light and switch control, demo mode
+- [ ] Salem City power and water meter data
+- [ ] Voice assistant
+- [ ] Cameras and door locks (on hold)
+
+## Develop
+```
+npm install
+npm run dev      # local preview, use "Try the demo" without a home box
+npm run build    # output in dist/
+```
+
+## Install on the home box
+1. Build, then copy `dist/` to Home Assistant's `/config/www/hayden/` (Samba or File editor add-on).
+2. Open `http://<box-name>:8123/local/hayden/index.html` and sign in.
+3. On a phone: iPhone Safari > Share > Add to Home Screen. Android Chrome > menu > Install app.

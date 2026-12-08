@@ -1,0 +1,120 @@
+import type { HassEntities, HassEntity } from 'home-assistant-js-websocket'
+
+type Props = {
+  entities: HassEntities
+  userName: string
+  isAdmin: boolean
+  demo: boolean
+  onToggle: (entityId: string) => void
+  onSignOut: () => void
+}
+
+const name = (s: HassEntity) => (s.attributes.friendly_name as string) || s.entity_id
+const unit = (s: HassEntity) => (s.attributes.unit_of_measurement as string) || ''
+const dc = (s: HassEntity) => s.attributes.device_class as string | undefined
+
+function greeting() {
+  const h = new Date().getHours()
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
+}
+
+export function Dashboard({ entities, userName, isAdmin, demo, onToggle, onSignOut }: Props) {
+  const all = Object.values(entities)
+  const toggles = all.filter((s) => /^(light|switch|fan)\./.test(s.entity_id))
+  const usage = all.filter((s) => ['power', 'energy', 'water', 'gas'].includes(dc(s) ?? ''))
+  const climate = all.filter((s) => ['temperature', 'humidity'].includes(dc(s) ?? ''))
+
+  return (
+    <div className="page">
+      <header className="top">
+        <div>
+          <div className="brand">HAYDEN</div>
+          <h1>
+            {greeting()}, {userName}
+          </h1>
+        </div>
+        <div className="who">
+          {demo && <span className="badge demo">Demo</span>}
+          {isAdmin && <span className="badge">Admin</span>}
+          <button className="ghost" onClick={onSignOut}>
+            {demo ? 'Exit demo' : 'Sign out'}
+          </button>
+        </div>
+      </header>
+
+      <section>
+        <h2>Power and water</h2>
+        {usage.length ? (
+          <div className="grid">
+            {usage.map((s) => (
+              <div key={s.entity_id} className={`tile stat ${dc(s)}`}>
+                <div className="label">{name(s)}</div>
+                <div className="value">
+                  {s.state}
+                  <span className="unit"> {unit(s)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="empty">No meters connected yet. Salem City meter data is coming next.</p>
+        )}
+      </section>
+
+      <section>
+        <h2>Lights and switches</h2>
+        {toggles.length ? (
+          <div className="grid">
+            {toggles.map((s) => {
+              const on = s.state === 'on'
+              const unavailable = s.state === 'unavailable'
+              return (
+                <button
+                  key={s.entity_id}
+                  className={`tile toggle ${on ? 'on' : ''}`}
+                  disabled={unavailable}
+                  aria-pressed={on}
+                  onClick={() => onToggle(s.entity_id)}
+                >
+                  <div className="label">{name(s)}</div>
+                  <div className="state">{unavailable ? 'Unavailable' : on ? 'On' : 'Off'}</div>
+                </button>
+              )
+            })}
+          </div>
+        ) : (
+          <p className="empty">No lights or switches added to Home Assistant yet.</p>
+        )}
+      </section>
+
+      {climate.length > 0 && (
+        <section>
+          <h2>Climate</h2>
+          <div className="grid">
+            {climate.map((s) => (
+              <div key={s.entity_id} className="tile stat">
+                <div className="label">{name(s)}</div>
+                <div className="value">
+                  {s.state}
+                  <span className="unit"> {unit(s)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section>
+        <h2>Coming later</h2>
+        <div className="grid">
+          {['Cameras', 'Door locks', 'Voice assistant'].map((t) => (
+            <div key={t} className="tile soon">
+              <div className="label">{t}</div>
+              <div className="state">Planned</div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  )
+}
