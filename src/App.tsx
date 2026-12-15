@@ -18,16 +18,24 @@ export default function App() {
   const conn = useRef<Connection | null>(null)
   const auth = useRef<Auth | null>(null)
 
+  const attempt = useRef(0)
+
   async function start(url: string) {
+    const id = ++attempt.current
     setPhase({ kind: 'connecting' })
     try {
-      const res = await connect(url)
+      const timeout = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('No answer after 15 seconds. Is the home box on, and is Tailscale on for this device?')), 15000),
+      )
+      const res = await Promise.race([connect(url), timeout])
+      if (id !== attempt.current) return res.conn.close()
       auth.current = res.auth
       conn.current = res.conn
       const user = await getCurrentUser(res.conn)
       watchEntities(res.conn, setEntities)
       setPhase({ kind: 'ready', demo: false, userName: user.name, isAdmin: user.is_admin })
     } catch (err) {
+      if (id !== attempt.current) return
       setPhase({ kind: 'setup', error: `Could not reach Home Assistant at ${url}. ${String((err as Error)?.message ?? err)}` })
     }
   }
@@ -66,7 +74,20 @@ export default function App() {
     }
   }
 
-  if (phase.kind === 'connecting') return <div className="center">Connecting…</div>
+  function cancel() {
+    attempt.current++
+    setPhase({ kind: 'setup' })
+  }
+
+  if (phase.kind === 'connecting')
+    return (
+      <div className="center">
+        <div className="card">
+          <p>Connecting to your home…</p>
+          <button className="ghost" onClick={cancel}>Cancel</button>
+        </div>
+      </div>
+    )
   if (phase.kind === 'setup') return <Setup error={phase.error} onConnect={(u) => { saveHassUrl(u); void start(u) }} onDemo={startDemo} />
   return (
     <Dashboard
@@ -95,7 +116,7 @@ function Setup({ error, onConnect, onDemo }: { error?: string; onConnect: (url: 
         <h1>Sign in to your home</h1>
         <p className="muted">
           Enter your home box's address. Away from home, turn on Tailscale on this device first. You will sign in on
-          Home Assistant's own login page.
+          Home Assistant's own login page. No home box yet? Use the demo.
         </p>
         <label>
           Home address

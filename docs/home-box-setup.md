@@ -65,7 +65,7 @@ Hardware: an RTL-SDR USB stick (for example the RTL-SDR Blog V4) plugged into th
        time_window: "00:05:00"
    ```
 
-The Gas meter also has an Itron radio module. It can be added the same way later.
+The gas meter also has an Itron radio module. It can be added the same way later.
 
 ## 6. Install the HAYDEN app
 1. On a PC: `npm install && npm run build`.
