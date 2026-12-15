@@ -10,7 +10,7 @@ A custom app for phones (iPhone and Android) and PCs that runs on top of Home As
 
 ## Status
 - [x] Sign-in via Home Assistant, live dashboard, light and switch control, demo mode
-- [ ] Salem City power and water meter data
+- [x] Power and water page (city water via Sensus, live power via USB radio). Setup: docs/home-box-setup.md
 - [ ] Voice assistant
 - [ ] Cameras and door locks (on hold)
 

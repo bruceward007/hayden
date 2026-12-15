@@ -1,4 +1,10 @@
+import { useEffect, useState } from 'react'
 import type { HassEntities, HassEntity } from 'home-assistant-js-websocket'
+import { Usage } from './Usage'
+import { METERS } from '../lib/meters'
+
+type Tab = 'home' | 'usage'
+const tabFromHash = (): Tab => (location.hash === '#usage' ? 'usage' : 'home')
 
 type Props = {
   entities: HassEntities
@@ -19,9 +25,15 @@ function greeting() {
 }
 
 export function Dashboard({ entities, userName, isAdmin, demo, onToggle, onSignOut }: Props) {
+  const [tab, setTab] = useState<Tab>(tabFromHash)
+  useEffect(() => {
+    const on = () => setTab(tabFromHash())
+    addEventListener('hashchange', on)
+    return () => removeEventListener('hashchange', on)
+  }, [])
   const all = Object.values(entities)
   const toggles = all.filter((s) => /^(light|switch|fan)\./.test(s.entity_id))
-  const usage = all.filter((s) => ['power', 'energy', 'water', 'gas'].includes(dc(s) ?? ''))
+  const summary = [entities[METERS.power.now], entities[METERS.power.today], entities[METERS.water.daily]].filter(Boolean)
   const climate = all.filter((s) => ['temperature', 'humidity'].includes(dc(s) ?? ''))
 
   return (
@@ -42,11 +54,18 @@ export function Dashboard({ entities, userName, isAdmin, demo, onToggle, onSignO
         </div>
       </header>
 
+      <nav className="tabs">
+        <a href="#home" className={tab === 'home' ? 'active' : ''}>Home</a>
+        <a href="#usage" className={tab === 'usage' ? 'active' : ''}>Power and water</a>
+      </nav>
+
+      {tab === 'usage' ? <Usage entities={entities} /> : <>
+
       <section>
         <h2>Power and water</h2>
-        {usage.length ? (
-          <div className="grid">
-            {usage.map((s) => (
+        {summary.length ? (
+          <a className="grid plain" href="#usage">
+            {summary.map((s) => (
               <div key={s.entity_id} className={`tile stat ${dc(s)}`}>
                 <div className="label">{name(s)}</div>
                 <div className="value">
@@ -55,9 +74,9 @@ export function Dashboard({ entities, userName, isAdmin, demo, onToggle, onSignO
                 </div>
               </div>
             ))}
-          </div>
+          </a>
         ) : (
-          <p className="empty">No meters connected yet. Salem City meter data is coming next.</p>
+          <p className="empty">No meters connected yet. <a href="#usage">See what's needed</a>.</p>
         )}
       </section>
 
@@ -115,6 +134,7 @@ export function Dashboard({ entities, userName, isAdmin, demo, onToggle, onSignO
           ))}
         </div>
       </section>
+      </>}
     </div>
   )
 }
