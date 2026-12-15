@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Auth, Connection, HassEntities } from 'home-assistant-js-websocket'
-import { connect, getCurrentUser, savedHassUrl, saveHassUrl, signOut, toggle, watchEntities } from './lib/ha'
-import { demoEntities } from './lib/demo'
+import { ask, connect, getCurrentUser, savedHassUrl, saveHassUrl, signOut, toggle, watchEntities } from './lib/ha'
+import { demoAsk, demoEntities } from './lib/demo'
 import { Dashboard } from './components/Dashboard'
 import { session } from './lib/store'
 
@@ -79,6 +79,20 @@ export default function App() {
     setPhase({ kind: 'setup' })
   }
 
+  const conversationId = useRef<string | null>(null)
+  async function handleAsk(text: string): Promise<string> {
+    if (phase.kind === 'ready' && phase.demo) {
+      await new Promise((r) => setTimeout(r, 500))
+      const res = demoAsk(text, entities)
+      if (res.toggle) handleToggle(res.toggle)
+      return res.reply
+    }
+    if (!conn.current) throw new Error('Not connected')
+    const res = await ask(conn.current, text, conversationId.current)
+    conversationId.current = res.conversationId
+    return res.reply
+  }
+
   if (phase.kind === 'connecting')
     return (
       <div className="center">
@@ -97,6 +111,7 @@ export default function App() {
       demo={phase.demo}
       onToggle={handleToggle}
       onSignOut={handleSignOut}
+      onAsk={handleAsk}
     />
   )
 }

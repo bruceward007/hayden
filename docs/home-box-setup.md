@@ -67,7 +67,26 @@ Hardware: an RTL-SDR USB stick (for example the RTL-SDR Blog V4) plugged into th
 
 The gas meter also has an Itron radio module. It can be added the same way later.
 
-## 6. Install the HAYDEN app
+## 6. Voice assistant (Hayden)
+The app's **Hayden** tab sends what you say or type to Home Assistant's Assist. Device commands ("turn off the
+kitchen") are handled on the box; other questions go to Claude.
+
+1. **Speech, on the box:** Add-on Store > install **Whisper** (speech to text) and **Piper** (text to speech), start both,
+   and accept the integrations they offer. The N150 handles these locally.
+2. **Claude:** create an API key at https://console.anthropic.com (pay as you go, usually a few dollars a month for a
+   household). Settings > Devices & services > Add integration > **Anthropic**, and paste the key.
+3. Settings > Voice assistants > Add assistant, and name it **Hayden**:
+   - Conversation agent: Claude (Anthropic), with **Prefer handling commands locally** turned on.
+   - Speech to text: Whisper. Text to speech: Piper (pick a voice you like).
+   - Make it the preferred assistant.
+4. In the Anthropic integration's options, allow it to **control Home Assistant** (Assist), and under
+   Settings > Voice assistants > Expose, expose only the devices Hayden should control.
+   Keep door locks unexposed until we add a spoken PIN for them.
+5. **Room speakers:** for each Home Assistant Voice Preview Edition ($59 to $69), plug it in near the box, and Home
+   Assistant finds it. Pick the Hayden assistant and a wake word ("Okay Nabu" or "Hey Jarvis"; a custom "Hey Hayden"
+   is possible later but takes model training).
+
+## 7. Install the HAYDEN app
 1. On a PC: `npm install && npm run build`.
 2. Install the **Samba share** add-on, open `\\hayden\config`, create a `www\hayden` folder, and copy everything in `dist\` into it.
 3. Open `http://hayden:8123/local/hayden/index.html` and sign in.

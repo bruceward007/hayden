@@ -11,7 +11,7 @@ A custom app for phones (iPhone and Android) and PCs that runs on top of Home As
 ## Status
 - [x] Sign-in via Home Assistant, live dashboard, light and switch control, demo mode
 - [x] Power and water page (city water via Sensus, live power via USB radio). Setup: docs/home-box-setup.md
-- [ ] Voice assistant
+- [x] Voice assistant in the app (Hayden tab: talk or type, spoken replies). Room speakers: docs/home-box-setup.md
 - [ ] Cameras and door locks (on hold)
 
 ## Develop

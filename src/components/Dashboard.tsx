@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { HassEntities, HassEntity } from 'home-assistant-js-websocket'
 import { Usage } from './Usage'
+import { Assistant } from './Assistant'
 import { METERS } from '../lib/meters'
 
-type Tab = 'home' | 'usage'
-const tabFromHash = (): Tab => (location.hash === '#usage' ? 'usage' : 'home')
+type Tab = 'home' | 'usage' | 'assistant'
+const tabFromHash = (): Tab => (location.hash === '#usage' ? 'usage' : location.hash === '#assistant' ? 'assistant' : 'home')
 
 type Props = {
   entities: HassEntities
@@ -13,6 +14,7 @@ type Props = {
   demo: boolean
   onToggle: (entityId: string) => void
   onSignOut: () => void
+  onAsk: (text: string) => Promise<string>
 }
 
 const name = (s: HassEntity) => (s.attributes.friendly_name as string) || s.entity_id
@@ -24,7 +26,7 @@ function greeting() {
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
 }
 
-export function Dashboard({ entities, userName, isAdmin, demo, onToggle, onSignOut }: Props) {
+export function Dashboard({ entities, userName, isAdmin, demo, onToggle, onSignOut, onAsk }: Props) {
   const [tab, setTab] = useState<Tab>(tabFromHash)
   useEffect(() => {
     const on = () => setTab(tabFromHash())
@@ -57,9 +59,10 @@ export function Dashboard({ entities, userName, isAdmin, demo, onToggle, onSignO
       <nav className="tabs">
         <a href="#home" className={tab === 'home' ? 'active' : ''}>Home</a>
         <a href="#usage" className={tab === 'usage' ? 'active' : ''}>Power and water</a>
+        <a href="#assistant" className={tab === 'assistant' ? 'active' : ''}>Hayden</a>
       </nav>
 
-      {tab === 'usage' ? <Usage entities={entities} /> : <>
+      {tab === 'usage' ? <Usage entities={entities} /> : tab === 'assistant' ? <Assistant onAsk={onAsk} demo={demo} /> : <>
 
       <section>
         <h2>Power and water</h2>
@@ -126,7 +129,7 @@ export function Dashboard({ entities, userName, isAdmin, demo, onToggle, onSignO
       <section>
         <h2>Coming later</h2>
         <div className="grid">
-          {['Cameras', 'Door locks', 'Voice assistant'].map((t) => (
+          {['Cameras', 'Door locks'].map((t) => (
             <div key={t} className="tile soon">
               <div className="label">{t}</div>
               <div className="state">Planned</div>

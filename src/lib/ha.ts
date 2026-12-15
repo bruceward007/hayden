@@ -73,3 +73,19 @@ export function toggle(conn: Connection, entityId: string) {
   const domain = entityId.split('.')[0]
   return callService(conn, domain, 'toggle', undefined, { entity_id: entityId })
 }
+
+type ConversationResult = {
+  conversation_id: string | null
+  response: { speech?: { plain?: { speech?: string } } }
+}
+
+/** Sends a sentence to Home Assistant's Assist (which can hand off to Claude) and returns its spoken reply. */
+export async function ask(conn: Connection, text: string, conversationId: string | null) {
+  const r = await conn.sendMessagePromise<ConversationResult>({
+    type: 'conversation/process',
+    text,
+    conversation_id: conversationId ?? undefined,
+    language: navigator.language || 'en',
+  })
+  return { reply: r.response.speech?.plain?.speech ?? 'Done.', conversationId: r.conversation_id }
+}

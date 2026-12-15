@@ -28,3 +28,34 @@ export const demoEntities: HassEntities = Object.fromEntries(
     e('sensor.sensus_analytics_last_read', new Date(Date.now() - 20 * 3600e3).toISOString(), { friendly_name: 'Last city reading', device_class: 'timestamp' }),
   ].map((x) => [x.entity_id, x]),
 )
+
+/** A tiny stand-in for the real assistant, so the demo can be tried without a home box. */
+export function demoAsk(text: string, entities: HassEntities): { reply: string; toggle?: string } {
+  const t = text.toLowerCase()
+  const lights = Object.values(entities).filter((s) => /^(light|switch)\./.test(s.entity_id))
+  const target = lights.find((s) => t.includes(String(s.attributes.friendly_name).toLowerCase()))
+  const wantsOn = /\bon\b/.test(t)
+  const wantsOff = /\boff\b/.test(t)
+  if (target && (wantsOn || wantsOff)) {
+    const name = String(target.attributes.friendly_name)
+    const isOn = target.state === 'on'
+    if (isOn === wantsOn) return { reply: `${name} is already ${wantsOn ? 'on' : 'off'}.` }
+    return { reply: `Turned ${wantsOn ? 'on' : 'off'} ${name}.`, toggle: target.entity_id }
+  }
+  if (t.includes('power') || t.includes('electric')) {
+    const now = entities['sensor.home_power']?.state
+    const today = entities['sensor.electricity_today']?.state
+    return { reply: `The house is using ${now} kilowatts right now, and ${today} kilowatt hours so far today.` }
+  }
+  if (t.includes('water')) {
+    const day = entities['sensor.sensus_analytics_daily_usage']?.state
+    return { reply: `The city's latest full day shows ${day} gallons of water.` }
+  }
+  if (t.includes('temperature') || t.includes('cold') || t.includes('warm')) {
+    return { reply: `It's ${entities['sensor.indoor_temperature']?.state}° inside and ${entities['sensor.outdoor_temperature']?.state}° outside.` }
+  }
+  return {
+    reply:
+      'In the demo I only know lights, power, water and temperature. Once the home box is set up, Claude will answer anything, like the weather or a recipe.',
+  }
+}
