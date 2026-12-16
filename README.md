@@ -15,6 +15,7 @@ A custom app for phones (iPhone and Android) and PCs that runs on top of Home As
 - [x] House Lights: WLED permanent lights app, schedule and holiday calendar, as a Home Assistant add-on. Setup: lights/SETUP.md
 - [x] Alerts (phone push + in-app banners) and family roles (Admin, Adult, Kid). Package: homeassistant/packages/hayden.yaml
 - [x] Outside lights (WLED) tab in HAYDEN, through Home Assistant. Setup: lights/SETUP.md section 7
+- [x] Roku TV control, voice switching, and voice requests (spoken code, approved on GitHub, auto-installed). Setup: docs/home-box-setup.md sections 8 and 9
 - [ ] Cameras and door locks (on hold)
 
 ## Develop

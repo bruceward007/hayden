@@ -1,0 +1,57 @@
+# Builds a change that was asked for by voice ("access code ... project request ...").
+# Hayden opens an issue labelled hayden-voice; Claude implements it on a branch and opens a
+# pull request. Nothing reaches the house until Bruce merges that pull request.
+name: Hayden voice request
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+
+concurrency:
+  group: hayden-voice-${{ github.event.issue.number }}
+
+jobs:
+  build-request:
+    # Only issues labelled by the house's own token (Bruce's account), never anyone else.
+    if: github.event.label.name == 'hayden-voice' && github.event.sender.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          label_trigger: hayden-voice
+          prompt: |
+            Bruce asked for this change to the HAYDEN smart home app by voice, through the Hayden
+            assistant. The request is the title and body of issue #${{ github.event.issue.number }}.
+            Voice transcription can garble words: read it generously and pick the most likely meaning.
+
+            1. Make the change on a new branch named claude/voice-${{ github.event.issue.number }}.
+               Follow README.md, docs/home-box-setup.md and the existing code style.
+            2. Run `npm run build` and make sure it passes.
+            3. Open a pull request into main titled after the request. In the body, explain in plain
+               words what changed and anything Bruce must do on the home box. End the body with
+               "Closes #${{ github.event.issue.number }}".
+            4. Comment on the issue with the pull request link.
+
+            Never merge, never push to main, never touch .github/workflows, and never add or expose
+            secrets, tokens or passwords. If the request is unclear, unsafe (for example unlocking
+            doors without a check) or too big for one change, open no pull request and comment on the
+            issue with one short question instead.
+          claude_args: |
+            --max-turns 40
+            --allowedTools "Edit,Write,Read,Glob,Grep,Bash(npm run build),Bash(npm ci),Bash(git:*),Bash(gh pr create:*),Bash(gh issue comment:*)"

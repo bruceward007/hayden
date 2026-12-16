@@ -100,6 +100,7 @@ export function demoApi(
       else if (service === 'turn_off') set(id, { state: 'off' })
       else if (service === 'toggle') set(id, { state: cur === 'on' ? 'off' : 'on' })
       else if (service === 'set_value') set(id, { state: String(data.value) })
+      else if (service === 'select_option') set(id, { state: String(data.option) })
       else if (service === 'set_datetime') set(id, { state: String(data.time) })
       else if (domain === 'script' && service.startsWith('house_lights_')) {
         const hl = getEntities()['sensor.house_lights']

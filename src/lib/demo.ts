@@ -45,6 +45,13 @@ export const demoEntities: HassEntities = Object.fromEntries(
     e('input_number.hayden_water_daily_gal', '400.0', { friendly_name: 'Daily water limit', min: 50, max: 2000, step: 10, unit_of_measurement: 'gal' }),
     e('input_datetime.hayden_lights_late_time', '23:00:00', { friendly_name: 'Lights left on check time', has_date: false, has_time: true }),
     e('lock.front_door', 'locked', { friendly_name: 'Front door' }),
+    e('input_select.hayden_voice', 'American woman | en_US-amy-medium', {
+      friendly_name: "Hayden's voice",
+      options: ['American woman | en_US-amy-medium', 'American man | en_US-ryan-high', 'Deep American man | en_US-joe-medium', 'British woman | en_GB-jenny_dioco-medium', 'British man | en_GB-alan-medium'],
+    }),
+    e('input_text.hayden_voice_code', '', { friendly_name: 'HAYDEN voice access code', mode: 'password' }),
+    e('input_boolean.hayden_auto_update', 'on', { friendly_name: 'Install approved HAYDEN changes automatically' }),
+    e('input_text.hayden_installed_version', 'fa6b8c6a1b2c', { friendly_name: 'HAYDEN installed version' }),
     e('sensor.house_lights', 'on', {
       friendly_name: 'House lights', connected: true, bri: 160, speed: 128, current: 'h-xmas',
       tonight: { look: 'h-xmas', reason: 'Christmas' },
@@ -69,6 +76,12 @@ export function demoAsk(text: string, entities: HassEntities): { reply: string; 
     if (isOn === wantsOn) return { reply: `${name} is already ${wantsOn ? 'on' : 'off'}.` }
     return { reply: `Turned ${wantsOn ? 'on' : 'off'} ${name}.`, toggle: target.entity_id }
   }
+  if (t.includes('voice')) return { reply: "Okay, I'll sound like this from now on. On the home box I really switch voices." }
+  if (t.includes('access code') || t.includes('project request'))
+    return { reply: "On the home box, I'd check the code and send that to the project. You'd approve it on GitHub before anything changes." }
+  if (t.includes(' tv') || t.includes('netflix') || t.includes('roku'))
+    return { reply: 'On the home box I can open apps and search for shows on the Roku. The demo has no TV.' }
+  if (t.includes('outside lights')) return { reply: 'Use the Outside lights tab in the demo. On the home box I can change them by voice too.' }
   if (t.includes('power') || t.includes('electric')) {
     const now = entities['sensor.home_power']?.state
     const today = entities['sensor.electricity_today']?.state

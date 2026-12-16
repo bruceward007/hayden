@@ -18,7 +18,7 @@ const SpeechRec: (new () => Recognition) | undefined =
   (window as unknown as Record<string, new () => Recognition>).SpeechRecognition ??
   (window as unknown as Record<string, new () => Recognition>).webkitSpeechRecognition
 
-const EXAMPLES = ['Turn on the kitchen', 'How much power are we using?', 'How much water did we use?', "What's the temperature?"]
+const EXAMPLES = ['Turn on the kitchen', 'How much power are we using?', 'Change your voice to British man', 'Open Netflix on the TV']
 
 export function Assistant({ onAsk, demo }: Props) {
   const [log, setLog] = useState<Msg[]>([

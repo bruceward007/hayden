@@ -116,7 +116,50 @@ kitchen") are handled on the box; other questions go to Claude.
 3. The Kid role hides things in HAYDEN. Real protection for door locks comes later, with a PIN on the lock itself,
    and by never exposing locks to the voice assistant.
 
-## 8. Install the HAYDEN app
+## 8. TV and voices
+**Roku TV**
+1. On the Roku: Settings > System > Advanced system settings > Control by mobile apps > Network access: **Default**.
+   In the Google Home app, reserve the Roku's IP address.
+2. Home Assistant finds the Roku by itself (Settings > Devices & services > Discovered > Roku > Add).
+   If its entities aren't named `media_player.roku` and `remote.roku`, rename them to that (entity settings).
+3. Copy `homeassistant/packages/hayden_tv.yaml` into `\\hayden\config\packages\` and restart.
+4. Settings > Voice assistants > Expose: expose **TV - open app**, **TV - find a show or movie** and **TV - control**.
+   Then: "Hayden, open Netflix on the TV", "find Bluey on the TV", "pause the TV".
+   Roku doesn't let other apps pick an episode inside Netflix or Disney+, so sometimes it lands on the show's page
+   and you press OK once.
+
+**Changing Hayden's voice**
+1. Copy the folder `homeassistant/custom_components/hayden_voice` to `\\hayden\config\custom_components\hayden_voice`.
+2. Copy `homeassistant/packages/hayden_voices.yaml` into `\\hayden\config\packages\`.
+3. Add one line to `configuration.yaml`: `hayden_voice:` and restart.
+4. Say "Hayden, change your voice to British man", or pick a voice in HAYDEN > Settings > Hayden voice.
+   Piper downloads each voice the first time it's used, so the first reply in a new voice takes a few seconds.
+
+## 9. Voice requests to change the app
+Say: **"Access code 4 8 2 7, project request: add a garage door button to the home screen."**
+Hayden checks the code and sends the request to GitHub, where Claude builds it as a pull request.
+**Nothing changes until you approve (merge) it** in the GitHub app on your phone. The home box then installs it
+by itself and sends the admins an alert. Three wrong codes lock voice requests for an hour and alert the admins.
+
+One-time setup:
+1. **Anthropic key for GitHub:** create a key at https://console.anthropic.com. In GitHub, open the hayden repo >
+   Settings > Secrets and variables > Actions > New repository secret, named `ANTHROPIC_API_KEY`.
+2. **Label:** in the repo, Issues > Labels > New label, named `hayden-voice`.
+3. **Token for the home box:** GitHub > Settings > Developer settings > Fine-grained tokens > Generate.
+   Repository access: only `hayden`. Permissions: **Issues: Read and write**, **Contents: Read-only**. Nothing else.
+   - In `\\hayden\config\secrets.yaml` add: `github_issue_auth: "Bearer PASTE_TOKEN"`
+   - Create the file `\\hayden\config\.hayden_github_token` containing only the token.
+4. Copy `homeassistant/packages/hayden_voice_requests.yaml` into `\\hayden\config\packages\` and restart.
+5. In HAYDEN > Settings > Hayden voice, set the **voice access code** (4 to 8 digits).
+6. Get the GitHub app on your phone and turn on notifications, so you see each pull request to approve.
+
+Good to know:
+- Pick a code you don't use anywhere else, and change it if guests overhear it. Any Home Assistant user can see the
+  code in Home Assistant's settings, so the approval on GitHub is the real lock.
+- To stop automatic installs, switch off "Install approved changes automatically" in HAYDEN > Settings.
+- The previous app version is kept as `www/hayden.old` in case you need to roll back.
+
+## 10. Install the HAYDEN app
 1. On a PC: `npm install && npm run build`.
 2. Install the **Samba share** add-on, open `\\hayden\config`, create a `www\hayden` folder, and copy everything in `dist\` into it.
 3. Open `http://hayden:8123/local/hayden/index.html` and sign in.

@@ -1,0 +1,66 @@
+# HAYDEN voices: "Hayden, change your voice to British" switches the Piper voice Hayden speaks with.
+# Install the voices first: Settings > Add-ons > Piper > Configuration doesn't need changes; Piper downloads
+# a voice the first time it's used. The HAYDEN app's Settings tab also has a voice picker.
+#
+# Each option is "Label | piper voice id". Add or remove lines to change the list.
+
+input_select:
+  hayden_voice:
+    name: Hayden's voice
+    icon: mdi:account-voice
+    options:
+      - "American woman | en_US-amy-medium"
+      - "American man | en_US-ryan-high"
+      - "Deep American man | en_US-joe-medium"
+      - "British woman | en_GB-jenny_dioco-medium"
+      - "British man | en_GB-alan-medium"
+      - "Australian-style woman | en_GB-southern_english_female-low"
+
+automation:
+  - id: hayden_change_voice
+    alias: HAYDEN voice - change voice
+    mode: single
+    triggers:
+      - trigger: conversation
+        command:
+          - "(change|switch|set) [your] voice to [a] [an] {voice}"
+          - "use [a] [an] [the] {voice} voice"
+          - "talk (like|with) [a] [an] {voice} [voice]"
+    actions:
+      - variables:
+          wanted: "{{ trigger.slots.voice | lower | replace(' voice', '') | trim }}"
+          options: "{{ state_attr('input_select.hayden_voice', 'options') }}"
+          match: >
+            {% set ns = namespace(m='') %}
+            {% for o in options %}{% set label = (o.split('|')[0] | trim | lower) %}
+              {% if not ns.m and label == wanted %}{% set ns.m = o %}{% endif %}{% endfor %}
+            {% for o in options %}{% set label = (o.split('|')[0] | trim | lower) %}
+              {% if not ns.m and (wanted in label or label.split(' ') | select('in', wanted.split(' ')) | list | count == wanted.split(' ') | count) %}{% set ns.m = o %}{% endif %}{% endfor %}
+            {% if not ns.m %}
+              {% for o in options %}{% set label = (o.split('|')[0] | trim | lower) %}
+                {% if not ns.m and wanted.split(' ') | select('in', label.split(' ')) | list | count > 0 %}{% set ns.m = o %}{% endif %}{% endfor %}
+            {% endif %}
+            {{ ns.m }}
+      - if: "{{ match != '' }}"
+        then:
+          - action: input_select.select_option
+            target: { entity_id: input_select.hayden_voice }
+            data: { option: "{{ match }}" }
+          - set_conversation_response: "Okay, I'll sound like this from now on."
+        else:
+          - set_conversation_response: >
+              I don't have that voice. I can be {{ options | map('regex_replace', ' *\|.*', '') | map('lower') | join(', ') }}.
+
+  # Applies the chosen voice to every Assist pipeline that uses Piper.
+  - id: hayden_apply_voice
+    alias: HAYDEN voice - apply voice
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: input_select.hayden_voice
+      - trigger: homeassistant
+        event: start
+    actions:
+      - action: hayden_voice.set_voice
+        data:
+          voice: "{{ states('input_select.hayden_voice').split('|')[1] | trim }}"

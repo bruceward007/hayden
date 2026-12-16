@@ -1,0 +1,7 @@
+set_voice:
+  fields:
+    voice:
+      required: true
+      example: en_GB-alan-medium
+      selector:
+        text:

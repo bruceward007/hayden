@@ -1,0 +1,75 @@
+# HAYDEN TV: voice and app control for the Roku.
+# Home Assistant's built-in Roku integration finds the Roku on the home network (no cloud).
+# If Home Assistant names it something else, change media_player.roku / remote.roku below.
+
+script:
+  hayden_tv_app:
+    alias: TV - open app
+    description: Open a streaming app on the living room TV (Roku), such as Netflix, YouTube, Disney Plus, Hulu or Plex.
+    mode: queued
+    fields:
+      app:
+        description: The app's name
+        example: Netflix
+    sequence:
+      - variables:
+          apps: "{{ state_attr('media_player.roku', 'source_list') or [] }}"
+          wanted: "{{ app | lower | replace('plus', '+') | replace(' ', '') }}"
+          match: >
+            {% set ns = namespace(m='') %}
+            {% for a in apps %}{% if not ns.m and (a | lower | replace(' ', '')) == wanted %}{% set ns.m = a %}{% endif %}{% endfor %}
+            {% for a in apps %}{% if not ns.m and wanted in (a | lower | replace(' ', '')) %}{% set ns.m = a %}{% endif %}{% endfor %}
+            {{ ns.m }}
+      - condition: template
+        value_template: "{{ match != '' }}"
+      - action: media_player.select_source
+        target: { entity_id: media_player.roku }
+        data: { source: "{{ match }}" }
+
+  hayden_tv_find:
+    alias: TV - find a show or movie
+    description: Search the living room TV (Roku) for a show or movie and start it when the Roku can. Optionally name the app.
+    mode: queued
+    fields:
+      title:
+        description: Show or movie name
+        example: Bluey
+      app:
+        description: Optional app to prefer, like Netflix
+    sequence:
+      - action: media_player.turn_on
+        target: { entity_id: media_player.roku }
+      - action: roku.search
+        target: { entity_id: media_player.roku }
+        data:
+          keyword: "{{ title }}"
+
+  hayden_tv_control:
+    alias: TV - control
+    description: "Control the living room TV (Roku): power on or off, play, pause, home, back, volume up, volume down or mute."
+    mode: queued
+    fields:
+      command:
+        description: "power_on, power_off, play, pause, home, back, volume_up, volume_down or mute"
+        example: pause
+    sequence:
+      - choose:
+          - conditions: "{{ command == 'power_on' }}"
+            sequence: [{ action: media_player.turn_on, target: { entity_id: media_player.roku } }]
+          - conditions: "{{ command == 'power_off' }}"
+            sequence: [{ action: media_player.turn_off, target: { entity_id: media_player.roku } }]
+          - conditions: "{{ command in ['play', 'pause'] }}"
+            sequence: [{ action: media_player.media_play_pause, target: { entity_id: media_player.roku } }]
+          - conditions: "{{ command in ['volume_up', 'volume_down'] }}"
+            sequence:
+              - repeat:
+                  count: 3
+                  sequence:
+                    - action: "media_player.{{ command }}"
+                      target: { entity_id: media_player.roku }
+          - conditions: "{{ command == 'mute' }}"
+            sequence: [{ action: remote.send_command, target: { entity_id: remote.roku }, data: { command: volume_mute } }]
+        default:
+          - action: remote.send_command
+            target: { entity_id: remote.roku }
+            data: { command: "{{ command }}" }

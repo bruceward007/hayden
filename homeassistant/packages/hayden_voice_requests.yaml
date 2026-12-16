@@ -1,0 +1,184 @@
+# HAYDEN voice requests: ask for app changes by voice, approve them on your phone.
+#
+#   "Access code 4 8 2 7, project request: add a garage door button to the home screen"
+#
+# 1. Hayden checks the spoken code. Three wrong codes lock voice requests for an hour and alert admins.
+# 2. A right code opens a GitHub issue. Claude builds it as a pull request.
+# 3. Nothing changes until Bruce approves (merges) the pull request in the GitHub app.
+# 4. The home box then installs the new version by itself and tells the admins.
+#
+# Needs in secrets.yaml (see docs/home-box-setup.md, section 9):
+#   github_issue_auth: "Bearer <fine-grained token: hayden repo, Issues read/write, Contents read>"
+# and the same token alone in /config/.hayden_github_token for the installer.
+
+input_text:
+  hayden_voice_code:
+    name: HAYDEN voice access code
+    mode: password
+    min: 0
+    max: 12
+    initial: ""
+  hayden_installed_version:
+    name: HAYDEN installed version
+    max: 64
+
+input_number:
+  hayden_voice_code_fails:
+    name: HAYDEN wrong voice codes
+    min: 0
+    max: 10
+    step: 1
+    initial: 0
+
+input_datetime:
+  hayden_voice_locked_until:
+    name: HAYDEN voice requests locked until
+    has_date: true
+    has_time: true
+
+input_boolean:
+  hayden_auto_update:
+    name: Install approved HAYDEN changes automatically
+    icon: mdi:update
+    initial: true
+
+rest_command:
+  hayden_github_issue:
+    url: https://api.github.com/repos/bruceward007/hayden/issues
+    method: POST
+    headers:
+      Authorization: !secret github_issue_auth
+      Accept: application/vnd.github+json
+      X-GitHub-Api-Version: "2022-11-28"
+    content_type: application/json
+    payload: >
+      {{ {'title': title, 'body': body, 'labels': ['hayden-voice']} | tojson }}
+
+rest:
+  - resource: https://api.github.com/repos/bruceward007/hayden/commits/deploy
+    headers:
+      Authorization: !secret github_issue_auth
+      Accept: application/vnd.github+json
+    scan_interval: 600
+    sensor:
+      - name: HAYDEN latest build
+        unique_id: hayden_latest_build
+        icon: mdi:package-up
+        value_template: "{{ value_json.sha[:12] if value_json.sha is defined else 'unknown' }}"
+
+shell_command:
+  # Downloads the newest approved build and swaps it in. The old version is kept as www/hayden.old.
+  hayden_install_update: >-
+    sh -c 'set -e; T=$(cat /config/.hayden_github_token); D=$(mktemp -d);
+    curl -fsSL -H "Authorization: Bearer $T" https://api.github.com/repos/bruceward007/hayden/tarball/deploy
+    | tar -xz -C "$D" --strip-components=1;
+    test -f "$D/index.html";
+    rm -rf /config/www/hayden.new /config/www/hayden.old; mv "$D" /config/www/hayden.new;
+    if [ -d /config/www/hayden ]; then mv /config/www/hayden /config/www/hayden.old; fi;
+    mv /config/www/hayden.new /config/www/hayden'
+
+automation:
+  - id: hayden_voice_project_request
+    alias: HAYDEN voice - project request
+    mode: queued
+    triggers:
+      - trigger: conversation
+        command:
+          - "access code {code} project request {request}"
+          - "[my] code is {code} project request {request}"
+          - "access code {code} [and] (request|project) {request}"
+    actions:
+      - variables:
+          words: {zero: 0, oh: 0, one: 1, two: 2, to: 2, too: 2, three: 3, four: 4, for: 4, five: 5, six: 6, seven: 7, eight: 8, ate: 8, nine: 9}
+          spoken: >
+            {% set ns = namespace(out='') %}
+            {% for w in trigger.slots.code | lower | replace('-', ' ') | replace(',', ' ') | split(' ') %}
+              {% if w in words %}{% set ns.out = ns.out ~ words[w] %}{% else %}{% set ns.out = ns.out ~ (w | regex_replace('[^0-9]', '')) %}{% endif %}
+            {% endfor %}{{ ns.out }}
+          stored: "{{ states('input_text.hayden_voice_code') | regex_replace('[^0-9]', '') }}"
+          locked: >
+            {% set u = states('input_datetime.hayden_voice_locked_until') | as_datetime %}
+            {{ u is not none and as_local(u) > now() }}
+      - choose:
+          - conditions: "{{ locked }}"
+            sequence:
+              - set_conversation_response: "Voice requests are locked for now. Try again later."
+          - conditions: "{{ stored | length < 4 }}"
+            sequence:
+              - set_conversation_response: "Voice requests aren't set up yet. An admin needs to choose an access code in HAYDEN settings."
+          - conditions: "{{ spoken != stored }}"
+            sequence:
+              - action: input_number.increment
+                target: { entity_id: input_number.hayden_voice_code_fails }
+              - if: "{{ states('input_number.hayden_voice_code_fails') | int(0) >= 3 }}"
+                then:
+                  - action: input_datetime.set_datetime
+                    target: { entity_id: input_datetime.hayden_voice_locked_until }
+                    data:
+                      datetime: "{{ (now() + timedelta(hours=1)).strftime('%Y-%m-%d %H:%M:%S') }}"
+                  - action: input_number.set_value
+                    target: { entity_id: input_number.hayden_voice_code_fails }
+                    data: { value: 0 }
+                  - action: script.hayden_notify
+                    data:
+                      title: Voice requests locked
+                      message: "Three wrong access codes were spoken. Voice project requests are locked for one hour."
+                  - set_conversation_response: "That code isn't right. Voice requests are now locked for an hour."
+                else:
+                  - set_conversation_response: "That code isn't right."
+        default:
+          - action: input_number.set_value
+            target: { entity_id: input_number.hayden_voice_code_fails }
+            data: { value: 0 }
+          - variables:
+              ask: "{{ trigger.slots.request | trim }}"
+              who: "{{ trigger.device_id and device_attr(trigger.device_id, 'name') or 'the HAYDEN app' }}"
+          - action: rest_command.hayden_github_issue
+            data:
+              title: "Voice request: {{ ask[:80] }}"
+              body: |
+                Asked by voice through Hayden ({{ who }}) on {{ now().strftime('%A %B %-d at %-I:%M %p') }}.
+
+                > {{ ask }}
+
+                The access code was checked on the home box. Claude will build this as a pull request; nothing changes until it is merged.
+            response_variable: gh
+          - if: "{{ gh.status in [200, 201] }}"
+            then:
+              - set_conversation_response: "Got it. I've sent that to the project. You'll get a pull request to approve on your phone."
+            else:
+              - set_conversation_response: "I couldn't reach GitHub just now, so the request wasn't sent."
+
+  - id: hayden_auto_update
+    alias: HAYDEN - install approved changes
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: sensor.hayden_latest_build
+    conditions:
+      - condition: state
+        entity_id: input_boolean.hayden_auto_update
+        state: "on"
+      - "{{ states('sensor.hayden_latest_build') not in ['unknown', 'unavailable', ''] }}"
+      - "{{ states('sensor.hayden_latest_build') != states('input_text.hayden_installed_version') }}"
+    actions:
+      - action: shell_command.hayden_install_update
+        response_variable: out
+      - if: "{{ out.returncode == 0 }}"
+        then:
+          - action: input_text.set_value
+            target: { entity_id: input_text.hayden_installed_version }
+            data: { value: "{{ states('sensor.hayden_latest_build') }}" }
+          - action: script.hayden_notify
+            data:
+              title: HAYDEN updated
+              message: "An approved change was installed. Refresh HAYDEN to see it."
+        else:
+          - action: script.hayden_notify
+            data:
+              title: HAYDEN update failed
+              message: "The new version couldn't be installed, so the old one is still running. Details are in the Home Assistant log."
+          - action: system_log.write
+            data:
+              level: error
+              message: "HAYDEN update failed: {{ out.stderr }}"

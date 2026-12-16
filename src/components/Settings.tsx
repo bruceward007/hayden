@@ -51,6 +51,8 @@ export function Settings({ entities, api, myId }: Props) {
 
       {installed && <Phones entities={entities} api={api} />}
 
+      <VoiceSettings entities={entities} api={api} />
+
       <Family entities={entities} api={api} myId={myId} />
     </>
   )
@@ -233,6 +235,100 @@ function Phones({ entities, api }: { entities: HassEntities; api: HomeApi }) {
         </div>
       )}
       <p className="note">Alerts go to admins' phones. Every alert also shows on HAYDEN's Home tab.</p>
+    </section>
+  )
+}
+
+function VoiceSettings({ entities, api }: { entities: HassEntities; api: HomeApi }) {
+  const voice = entities['input_select.hayden_voice']
+  const code = entities['input_text.hayden_voice_code']
+  const auto = entities['input_boolean.hayden_auto_update']
+  const installedVersion = entities['input_text.hayden_installed_version']?.state
+  const [draft, setDraft] = useState('')
+  const [msg, setMsg] = useState<string | null>(null)
+  if (!voice && !code) return null
+  const options = (voice?.attributes.options as string[] | undefined) ?? []
+  const label = (o: string) => o.split('|')[0].trim()
+  const hasCode = (code?.state ?? '').replace(/\D/g, '').length >= 4
+
+  async function saveCode() {
+    const digits = draft.replace(/\D/g, '')
+    if (digits.length < 4 || digits.length > 8) return setMsg('Use 4 to 8 digits.')
+    await api.call('input_text', 'set_value', { entity_id: 'input_text.hayden_voice_code', value: digits })
+    setDraft('')
+    setMsg('Access code saved.')
+    setTimeout(() => setMsg(null), 3000)
+  }
+
+  return (
+    <section>
+      <h2>Hayden voice</h2>
+      <div className="rows">
+        {voice && (
+          <div className="row">
+            <div className="row-text">
+              <div className="row-title">Hayden's voice</div>
+              <div className="row-detail">Or say "Hayden, change your voice to British man"</div>
+            </div>
+            <select
+              aria-label="Hayden's voice"
+              value={voice.state}
+              onChange={(e) => void api.call('input_select', 'select_option', { entity_id: voice.entity_id, option: e.target.value })}
+            >
+              {options.map((o) => (
+                <option key={o} value={o}>
+                  {label(o)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {code && (
+          <div className="row">
+            <div className="row-text">
+              <div className="row-title">Voice access code</div>
+              <div className="row-detail">
+                {hasCode ? 'Set. ' : 'Not set. '}Say "Access code 1 2 3 4, project request: …" to ask for an app change. You approve each one on GitHub.
+              </div>
+            </div>
+            <input
+              className="time"
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder={hasCode ? 'New code' : '4 to 8 digits'}
+              aria-label="New voice access code"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && void saveCode()}
+            />
+            <button className="ghost small" disabled={!draft} onClick={() => void saveCode()}>
+              Save
+            </button>
+          </div>
+        )}
+        {auto && (
+          <div className="row">
+            <div className="row-text">
+              <div className="row-title">Install approved changes automatically</div>
+              <div className="row-detail">
+                After you approve a change on GitHub, the home box installs it within about 10 minutes.
+                {installedVersion && installedVersion !== 'unknown' ? ` Installed version ${installedVersion.slice(0, 7)}.` : ''}
+              </div>
+            </div>
+            <button
+              role="switch"
+              aria-checked={auto.state === 'on'}
+              aria-label="Install approved changes automatically"
+              className={`switch ${auto.state === 'on' ? 'on' : ''}`}
+              onClick={() => void api.call('input_boolean', 'toggle', { entity_id: auto.entity_id })}
+            >
+              <span />
+            </button>
+          </div>
+        )}
+      </div>
+      {msg && <p className="note">{msg}</p>}
     </section>
   )
 }
