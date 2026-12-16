@@ -96,3 +96,4 @@ button.small { padding: .45rem .7rem; font-size: .85rem; }
 .tile.look .sw { display: block; height: 14px; border-radius: 7px; }
 .tile.look .label { color: var(--text); }
 .tile.look.on { background: var(--on); border-color: var(--accent); }
+input.time { width: 8.5rem; margin: 0; padding: .5rem .6rem; font-size: 16px; }

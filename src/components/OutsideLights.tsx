@@ -11,6 +11,13 @@ type Status = {
   current?: string | null
   next?: { on?: string | null; off?: string | null }
   tonight?: { look?: string; reason?: string }
+  schedule?: Schedule
+  needsLocation?: boolean
+}
+type Schedule = {
+  enabled: boolean
+  on: { mode: 'sunset' | 'time'; offset: number; time: string }
+  off: { mode: 'time' | 'sunrise' | 'none'; time: string }
 }
 
 const GROUPS: [string, string][] = [
@@ -131,6 +138,8 @@ export function OutsideLights({ entities, api }: { entities: HassEntities; api: 
         )}
       </section>
 
+      {s.schedule && <ScheduleCard schedule={s.schedule} needsLocation={!!s.needsLocation} next={s.next} api={api} disabled={!reachable} />}
+
       {GROUPS.map(([g, title]) => {
         const items = looks.filter((l) => l.g === g)
         if (!items.length) return null
@@ -158,7 +167,162 @@ export function OutsideLights({ entities, api }: { entities: HassEntities; api: 
           </section>
         )
       })}
-      <p className="note">The schedule, holiday calendar and custom looks are set in the House Lights page in Home Assistant.</p>
+      <p className="note">The holiday calendar and custom looks are set in the House Lights page in Home Assistant.</p>
     </>
+  )
+}
+
+const OFFSETS = [-60, -30, -15, 0, 15, 30, 60, 90, 120]
+const offsetLabel = (m: number) =>
+  m === 0 ? 'Right at sunset' : `${Math.abs(m) >= 60 && Math.abs(m) % 60 === 0 ? `${Math.abs(m) / 60} hr` : `${Math.abs(m)} min`} ${m < 0 ? 'before' : 'after'} sunset`
+
+function ScheduleCard({
+  schedule,
+  needsLocation,
+  next,
+  api,
+  disabled,
+}: {
+  schedule: Schedule
+  needsLocation: boolean
+  next?: Status['next']
+  api: HomeApi
+  disabled: boolean
+}) {
+  const [draft, setDraft] = useState<Schedule>(schedule)
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const key = JSON.stringify(schedule)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => setDraft(schedule), [key])
+  const dirty = JSON.stringify(draft) !== key
+
+  async function save(d: Schedule) {
+    setSaving(true)
+    try {
+      await api.call('script', 'house_lights_schedule', {
+        enabled: d.enabled,
+        on_mode: d.on.mode,
+        on_offset: d.on.offset,
+        on_time: d.on.time,
+        off_mode: d.off.mode,
+        off_time: d.off.time,
+      })
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2500)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const offsets = OFFSETS.includes(draft.on.offset) ? OFFSETS : [...OFFSETS, draft.on.offset].sort((a, b) => a - b)
+
+  return (
+    <section>
+      <h2>On and off times</h2>
+      <div className="rows">
+        <div className="row">
+          <div className="row-text">
+            <div className="row-title">Automatic on and off</div>
+            <div className="row-detail">
+              {draft.enabled
+                ? [next?.on && `Next on ${clock(next.on)}`, next?.off && `next off ${clock(next.off)}`].filter(Boolean).join(', ') || 'On'
+                : 'Off: the lights only change when someone changes them'}
+            </div>
+          </div>
+          <button
+            role="switch"
+            aria-checked={draft.enabled}
+            aria-label="Automatic on and off"
+            className={`switch ${draft.enabled ? 'on' : ''}`}
+            disabled={disabled}
+            onClick={() => {
+              const d = { ...draft, enabled: !draft.enabled }
+              setDraft(d)
+              void save(d)
+            }}
+          >
+            <span />
+          </button>
+        </div>
+
+        <div className={`row ${draft.enabled ? '' : 'off'}`}>
+          <div className="row-text">
+            <div className="row-title">Turn on</div>
+          </div>
+          <select
+            aria-label="Turn on"
+            value={draft.on.mode}
+            disabled={disabled}
+            onChange={(e) => setDraft({ ...draft, on: { ...draft.on, mode: e.target.value as Schedule['on']['mode'] } })}
+          >
+            <option value="sunset">At sunset</option>
+            <option value="time">At a set time</option>
+          </select>
+          {draft.on.mode === 'sunset' ? (
+            <select
+              aria-label="Minutes from sunset"
+              value={draft.on.offset}
+              disabled={disabled}
+              onChange={(e) => setDraft({ ...draft, on: { ...draft.on, offset: Number(e.target.value) } })}
+            >
+              {offsets.map((m) => (
+                <option key={m} value={m}>
+                  {offsetLabel(m)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type="time"
+              className="time"
+              aria-label="Turn on time"
+              value={draft.on.time}
+              disabled={disabled}
+              onChange={(e) => setDraft({ ...draft, on: { ...draft.on, time: e.target.value } })}
+            />
+          )}
+        </div>
+
+        <div className={`row ${draft.enabled ? '' : 'off'}`}>
+          <div className="row-text">
+            <div className="row-title">Turn off</div>
+          </div>
+          <select
+            aria-label="Turn off"
+            value={draft.off.mode}
+            disabled={disabled}
+            onChange={(e) => setDraft({ ...draft, off: { ...draft.off, mode: e.target.value as Schedule['off']['mode'] } })}
+          >
+            <option value="time">At a set time</option>
+            <option value="sunrise">At sunrise</option>
+            <option value="none">Never (stay on)</option>
+          </select>
+          {draft.off.mode === 'time' && (
+            <input
+              type="time"
+              className="time"
+              aria-label="Turn off time"
+              value={draft.off.time}
+              disabled={disabled}
+              onChange={(e) => setDraft({ ...draft, off: { ...draft.off, time: e.target.value } })}
+            />
+          )}
+        </div>
+      </div>
+      {needsLocation && <p className="note">Sunset times need the house location. Set it in House Lights &gt; Settings &gt; Location.</p>}
+      {(dirty || saved) && (
+        <div className="row-actions">
+          <button disabled={disabled || saving || !dirty} onClick={() => void save(draft)}>
+            {saved && !dirty ? 'Saved' : saving ? 'Saving…' : 'Save times'}
+          </button>{' '}
+          {dirty && (
+            <button className="ghost" onClick={() => setDraft(schedule)}>
+              Cancel
+            </button>
+          )}
+        </div>
+      )}
+    </section>
   )
 }

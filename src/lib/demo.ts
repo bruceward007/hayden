@@ -49,6 +49,8 @@ export const demoEntities: HassEntities = Object.fromEntries(
       friendly_name: 'House lights', connected: true, bri: 160, speed: 128, current: 'h-xmas',
       tonight: { look: 'h-xmas', reason: 'Christmas' },
       next: { on: tonightAt(17, 9), off: tonightAt(23, 0) },
+      schedule: { enabled: true, on: { mode: 'sunset', offset: 0, time: '17:30' }, off: { mode: 'time', time: '23:00' } },
+      needsLocation: false,
     }),
     e('sensor.house_lights_looks', String(DEMO_LOOKS.length), { friendly_name: 'House lights looks', looks: DEMO_LOOKS }),
   ].map((x) => [x.entity_id, x]),

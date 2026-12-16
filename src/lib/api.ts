@@ -110,6 +110,12 @@ export function demoApi(
         if (service === 'house_lights_power') st = data.on === 'toggle' ? (st === 'on' ? 'off' : 'on') : data.on ? 'on' : 'off'
         if (service === 'house_lights_brightness') a.bri = Math.round(Math.min(255, Math.max(1, Number(data.percent) * 2.55)))
         if (service === 'house_lights_speed') a.speed = Number(data.speed)
+        if (service === 'house_lights_schedule')
+          a.schedule = {
+            enabled: !!data.enabled,
+            on: { mode: data.on_mode, offset: Number(data.on_offset), time: data.on_time },
+            off: { mode: data.off_mode, time: data.off_time },
+          }
         set('sensor.house_lights', { state: st, attributes: a })
       } else if (domain === 'script' && service === 'hayden_notify') {
         alerts = [{ id: `hayden_${Date.now()}`, title: String(data.title), message: String(data.message), created: new Date().toISOString() }, ...alerts]

@@ -17,7 +17,7 @@ rest:
         unique_id: hayden_house_lights_status
         icon: mdi:string-lights
         value_template: "{{ 'on' if value_json.on else 'off' }}"
-        json_attributes: [connected, error, bri, speed, current, next, tonight]
+        json_attributes: [connected, error, bri, speed, current, next, tonight, schedule, needsLocation]
   - resource: http://local-house-lights:8080/api/looks
     headers:
       Authorization: !secret house_lights_key
@@ -33,6 +33,7 @@ rest:
 recorder:
   exclude:
     entities:
+      - sensor.house_lights
       - sensor.house_lights_looks
 
 rest_command:
@@ -57,6 +58,13 @@ rest_command:
       Authorization: !secret house_lights_key
     content_type: application/json
     payload: '{"bri": {{ bri | int }}}'
+  house_lights_schedule:
+    url: http://local-house-lights:8080/api/schedule
+    method: PUT
+    headers:
+      Authorization: !secret house_lights_key
+    content_type: application/json
+    payload: "{{ body | tojson }}"
   house_lights_speed:
     url: http://local-house-lights:8080/api/speed
     method: POST
@@ -132,6 +140,41 @@ script:
       - action: rest_command.house_lights_speed
         data:
           speed: "{{ speed }}"
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.house_lights
+  house_lights_schedule:
+    alias: Outside lights - on and off times
+    description: >-
+      Set when the outside lights turn on and off. on_mode is sunset or time; off_mode is time, sunrise or none.
+    mode: queued
+    fields:
+      enabled: { description: "Automatic on/off (true or false)", example: true }
+      on_mode: { description: "sunset or time", example: sunset }
+      on_offset: { description: "Minutes after sunset (negative for before)", example: 0 }
+      on_time: { description: "HH:MM, when on_mode is time", example: "17:30" }
+      off_mode: { description: "time, sunrise or none", example: time }
+      off_time: { description: "HH:MM, when off_mode is time", example: "23:00" }
+    sequence:
+      - variables:
+          cur: "{{ state_attr('sensor.house_lights', 'schedule') or {} }}"
+          body: >
+            {% set on = cur.on or {} %}{% set off = cur.off or {} %}
+            {{ {
+              'enabled': enabled if enabled is defined else cur.enabled | default(true),
+              'on': {
+                'mode': on_mode if on_mode is defined else on.mode | default('sunset'),
+                'offset': (on_offset if on_offset is defined else on.offset | default(0)) | int,
+                'time': on_time if on_time is defined else on.time | default('17:30')
+              },
+              'off': {
+                'mode': off_mode if off_mode is defined else off.mode | default('time'),
+                'time': off_time if off_time is defined else off.time | default('23:00')
+              }
+            } }}
+      - action: rest_command.house_lights_schedule
+        data:
+          body: "{{ body }}"
       - action: homeassistant.update_entity
         target:
           entity_id: sensor.house_lights

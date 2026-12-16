@@ -17,7 +17,7 @@ const LISTEN = process.env.HL_LISTEN || '0.0.0.0';
 
 // ---------- persistent data ----------
 const DEFAULTS = () => ({
-  wledHost: '', location: { lat: 0, lon: 0 }, width: 1, segIds: [], bri: 160, speed: 128,
+  wledHost: '', location: { lat: 40.05, lon: -111.67 }, // Salem, Utah: lights come on at sunset out of the box width: 1, segIds: [], bri: 160, speed: 128,
   current: null, custom: [],
   schedule: {
     enabled: true, auto: true, seasonal: false, everyday: 'w-warm',
