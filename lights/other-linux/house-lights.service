@@ -1,0 +1,23 @@
+[Unit]
+Description=House Lights hub (WLED app, schedule and API)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=houselights
+WorkingDirectory=/opt/house-lights
+ExecStart=/usr/bin/node /opt/house-lights/server.js
+Environment=PORT=8080
+# Most secure: change to 127.0.0.1 so only Tailscale can reach the app (see SETUP.md, step 5)
+Environment=HL_LISTEN=0.0.0.0
+Environment=TZ=America/Denver
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/house-lights
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="House Lights">
+<meta name="theme-color" content="#0b1022">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="app.css">
+<title>House Lights</title>
+</head>
+<body>
+
+<section id="gate" class="gate" hidden>
+  <div class="gate-card">
+    <svg viewBox="0 0 120 60" class="gate-art" aria-hidden="true"><g id="gateDots"></g></svg>
+    <h1>House Lights</h1>
+    <p id="gateMsg">Enter the household passcode.</p>
+    <form id="gateForm">
+      <input id="gatePass" type="password" inputmode="text" autocomplete="current-password" placeholder="Passcode" required minlength="6">
+      <button class="btn primary" type="submit" id="gateBtn">Sign in</button>
+    </form>
+    <p class="err" id="gateErr"></p>
+  </div>
+</section>
+
+<div id="app" hidden>
+  <header class="hero">
+    <svg id="house" viewBox="0 0 360 150" preserveAspectRatio="xMidYMax meet" aria-label="Preview of your lights"></svg>
+    <div class="hero-bar">
+      <div>
+        <div class="eyebrow" id="connPill">Connecting…</div>
+        <div class="now" id="nowName">—</div>
+      </div>
+      <button class="power" id="powerBtn" aria-label="Turn lights on or off">
+        <svg viewBox="0 0 24 24"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>
+      </button>
+    </div>
+    <label class="slider-row"><span>Brightness</span><input type="range" id="bri" min="1" max="255"></label>
+    <label class="slider-row" id="speedRow" hidden><span>Motion</span><input type="range" id="speed" min="0" max="255"></label>
+  </header>
+
+  <main>
+    <section class="view" id="view-looks"></section>
+    <section class="view" id="view-schedule" hidden></section>
+    <section class="view" id="view-settings" hidden></section>
+  </main>
+
+  <nav class="tabs">
+    <button data-tab="looks" class="on"><svg viewBox="0 0 24 24"><circle cx="6" cy="9" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="18" cy="9" r="2"/><path d="M3 18h18"/></svg>Looks</button>
+    <button data-tab="schedule"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>Schedule</button>
+    <button data-tab="settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</button>
+  </nav>
+</div>
+
+<div class="sheet-wrap" id="sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head"><h2 id="sheetTitle"></h2><button class="x" id="sheetClose" aria-label="Close">×</button></div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

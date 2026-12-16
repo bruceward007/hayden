@@ -93,3 +93,6 @@ kitchen") are handled on the box; other questions go to Claude.
 4. On phones, open the same address, then iPhone: Share > Add to Home Screen. Android: menu > Install app.
 
 If Home Assistant names a sensor differently, change its id in `src/lib/meters.ts`.
+
+## 8. House Lights (permanent WLED lights)
+Install the House Lights add-on with `lights/SETUP.md`. It uses the Samba share from step 7 and the Tailscale setup from step 2.
