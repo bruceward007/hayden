@@ -4,9 +4,14 @@ Do these steps once the mini PC arrives. Each one only needs to be done once.
 
 ## 1. Install Home Assistant OS
 1. Follow the official "Generic x86-64" guide: https://www.home-assistant.io/installation/generic-x86-64
-2. Plug the box into the router with a network cable, then open `http://homeassistant.local:8123` from a PC on the home network.
+2. Plug the box into a network port on a **Google mesh** unit (the home network where the smart devices live),
+   not into the ER605 or the Nighthawk. Home Assistant can only find and control devices on its own network.
+   Then then open `http://homeassistant.local:8123` from a PC on the home network.
 3. Create the **owner** account (this is you). Add a separate account for each family member later
    (Settings > People). Turn off "Administrator" for anyone who shouldn't change settings.
+
+Moving from the stand-in box (ReconServerPc): on the old box, Settings > System > Backups > create a full backup and
+download it. During the mini PC's onboarding, choose "Restore from backup" and upload it.
 
 ## 2. Secure remote access (Tailscale)
 1. Settings > Add-ons > Add-on Store > **Tailscale** > Install > Start, then sign in to Tailscale from the add-on's web UI.
