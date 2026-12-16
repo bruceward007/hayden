@@ -101,7 +101,17 @@ export function demoApi(
       else if (service === 'toggle') set(id, { state: cur === 'on' ? 'off' : 'on' })
       else if (service === 'set_value') set(id, { state: String(data.value) })
       else if (service === 'set_datetime') set(id, { state: String(data.time) })
-      else if (domain === 'script' && service === 'hayden_notify') {
+      else if (domain === 'script' && service.startsWith('house_lights_')) {
+        const hl = getEntities()['sensor.house_lights']
+        if (!hl) return
+        const a = { ...hl.attributes }
+        let st = hl.state
+        if (service === 'house_lights_look') { a.current = data.look; st = 'on' }
+        if (service === 'house_lights_power') st = data.on === 'toggle' ? (st === 'on' ? 'off' : 'on') : data.on ? 'on' : 'off'
+        if (service === 'house_lights_brightness') a.bri = Math.round(Math.min(255, Math.max(1, Number(data.percent) * 2.55)))
+        if (service === 'house_lights_speed') a.speed = Number(data.speed)
+        set('sensor.house_lights', { state: st, attributes: a })
+      } else if (domain === 'script' && service === 'hayden_notify') {
         alerts = [{ id: `hayden_${Date.now()}`, title: String(data.title), message: String(data.message), created: new Date().toISOString() }, ...alerts]
         emit()
       } else if (domain === 'persistent_notification' && service === 'dismiss') {

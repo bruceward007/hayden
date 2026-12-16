@@ -1,6 +1,13 @@
 import type { HassEntities, HassEntity } from 'home-assistant-js-websocket'
+import { DEMO_LOOKS } from './demoLooks'
 
 const now = new Date().toISOString()
+function tonightAt(h: number, m: number) {
+  const d = new Date()
+  d.setHours(h, m, 0, 0)
+  if (d.getTime() < Date.now()) d.setDate(d.getDate() + 1)
+  return d.toISOString()
+}
 const ctx = { id: 'demo', parent_id: null, user_id: null }
 
 function e(entity_id: string, state: string, attributes: Record<string, unknown> = {}): HassEntity {
@@ -38,6 +45,12 @@ export const demoEntities: HassEntities = Object.fromEntries(
     e('input_number.hayden_water_daily_gal', '400.0', { friendly_name: 'Daily water limit', min: 50, max: 2000, step: 10, unit_of_measurement: 'gal' }),
     e('input_datetime.hayden_lights_late_time', '23:00:00', { friendly_name: 'Lights left on check time', has_date: false, has_time: true }),
     e('lock.front_door', 'locked', { friendly_name: 'Front door' }),
+    e('sensor.house_lights', 'on', {
+      friendly_name: 'House lights', connected: true, bri: 160, speed: 128, current: 'h-xmas',
+      tonight: { look: 'h-xmas', reason: 'Christmas' },
+      next: { on: tonightAt(17, 9), off: tonightAt(23, 0) },
+    }),
+    e('sensor.house_lights_looks', String(DEMO_LOOKS.length), { friendly_name: 'House lights looks', looks: DEMO_LOOKS }),
   ].map((x) => [x.entity_id, x]),
 )
 

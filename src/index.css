@@ -81,3 +81,18 @@ select.viewas { font-size: .85rem; padding: .4rem .6rem; }
 .alert .when { color: var(--muted); white-space: nowrap; }
 button.small { padding: .45rem .7rem; font-size: .85rem; }
 @media (prefers-reduced-motion: reduce) { .switch span { transition: none; } }
+.hl-hero { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 1.1rem 1.1rem 1rem; overflow: hidden; position: relative; }
+.hl-strip { height: 10px; margin: -1.1rem -1.1rem 1rem; background: var(--look); box-shadow: 0 6px 24px -6px var(--accent); }
+.hl-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .8rem; }
+.hl-state { font-size: 1.6rem; font-weight: 600; margin-top: .1rem; }
+.switch.big { width: 64px; height: 36px; }
+.switch.big span { width: 30px; height: 30px; }
+.switch.big.on span { transform: translateX(28px); }
+.slider { display: grid; grid-template-columns: 6rem 1fr 3rem; align-items: center; gap: .75rem; padding: .45rem 0; color: var(--muted); font-size: .9rem; }
+.slider input { margin: 0; padding: 0; accent-color: var(--accent); height: 28px; border: 0; background: none; }
+.slider .num { text-align: right; color: var(--text); }
+.grid.looks { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.tile.look { min-height: 84px; gap: .5rem; justify-content: flex-start; }
+.tile.look .sw { display: block; height: 14px; border-radius: 7px; }
+.tile.look .label { color: var(--text); }
+.tile.look.on { background: var(--on); border-color: var(--accent); }

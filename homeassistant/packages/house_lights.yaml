@@ -1,0 +1,137 @@
+# House Lights (WLED) link for HAYDEN.
+# HAYDEN and the voice assistant control the outside lights through Home Assistant, so the
+# House Lights key stays on the home box and never reaches a phone.
+#
+# Needs, in secrets.yaml (key from House Lights > Settings > HAYDEN connection > Show):
+#   house_lights_key: "Bearer PASTE_KEY_HERE"
+# "local-house-lights" is the add-on's address inside the home box.
+
+rest:
+  - resource: http://local-house-lights:8080/api/status
+    headers:
+      Authorization: !secret house_lights_key
+    scan_interval: 15
+    timeout: 10
+    sensor:
+      - name: House lights
+        unique_id: hayden_house_lights_status
+        icon: mdi:string-lights
+        value_template: "{{ 'on' if value_json.on else 'off' }}"
+        json_attributes: [connected, error, bri, speed, current, next, tonight]
+  - resource: http://local-house-lights:8080/api/looks
+    headers:
+      Authorization: !secret house_lights_key
+    scan_interval: 1800
+    timeout: 10
+    sensor:
+      - name: House lights looks
+        unique_id: hayden_house_lights_looks
+        icon: mdi:palette
+        value_template: "{{ value_json.looks | count }}"
+        json_attributes: [looks]
+
+recorder:
+  exclude:
+    entities:
+      - sensor.house_lights_looks
+
+rest_command:
+  house_lights_look:
+    url: http://local-house-lights:8080/api/look
+    method: POST
+    headers:
+      Authorization: !secret house_lights_key
+    content_type: application/json
+    payload: '{"id": {{ look | tojson }}}'
+  house_lights_power:
+    url: http://local-house-lights:8080/api/power
+    method: POST
+    headers:
+      Authorization: !secret house_lights_key
+    content_type: application/json
+    payload: '{"on": {{ on | tojson }}}'
+  house_lights_brightness:
+    url: http://local-house-lights:8080/api/brightness
+    method: POST
+    headers:
+      Authorization: !secret house_lights_key
+    content_type: application/json
+    payload: '{"bri": {{ bri | int }}}'
+  house_lights_speed:
+    url: http://local-house-lights:8080/api/speed
+    method: POST
+    headers:
+      Authorization: !secret house_lights_key
+    content_type: application/json
+    payload: '{"speed": {{ speed | int }}}'
+
+# Scripts are what HAYDEN and the voice assistant call. Each refreshes the status right after.
+script:
+  house_lights_look:
+    alias: Outside lights - set look
+    description: Switch the outside house lights to a look, such as Christmas or Warm White.
+    mode: queued
+    fields:
+      look:
+        description: Look id (from sensor.house_lights_looks) or its name
+        example: w-warm
+    sequence:
+      - variables:
+          all: "{{ state_attr('sensor.house_lights_looks', 'looks') or [] }}"
+          wanted: "{{ look | string | lower }}"
+          match: >
+            {% set ns = namespace(id='') %}
+            {% for l in all %}{% if not ns.id and (l.id == (look | string) or (l.n | lower) == wanted) %}{% set ns.id = l.id %}{% endif %}{% endfor %}
+            {% for l in all %}{% if not ns.id and wanted in (l.n | lower) %}{% set ns.id = l.id %}{% endif %}{% endfor %}
+            {{ ns.id }}
+      - condition: template
+        value_template: "{{ match != '' }}"
+      - action: rest_command.house_lights_look
+        data:
+          look: "{{ match }}"
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.house_lights
+  house_lights_power:
+    alias: Outside lights - on or off
+    description: Turn the outside house lights on, off, or toggle them.
+    mode: queued
+    fields:
+      on:
+        description: "true, false or toggle"
+        example: true
+    sequence:
+      - action: rest_command.house_lights_power
+        data:
+          on: "{{ on }}"
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.house_lights
+  house_lights_brightness:
+    alias: Outside lights - brightness
+    description: Set the outside house lights' brightness in percent.
+    mode: restart
+    fields:
+      percent:
+        description: 1 to 100
+        example: 60
+    sequence:
+      - action: rest_command.house_lights_brightness
+        data:
+          bri: "{{ ([([percent | float(50) * 2.55, 1] | max), 255] | min) | round(0) | int }}"
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.house_lights
+  house_lights_speed:
+    alias: Outside lights - animation speed
+    mode: restart
+    fields:
+      speed:
+        description: 0 to 255
+    sequence:
+      - action: rest_command.house_lights_speed
+        data:
+          speed: "{{ speed }}"
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.house_lights

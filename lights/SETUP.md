@@ -56,32 +56,25 @@ The traffic is encrypted by Tailscale end to end. **Never** forward a router por
   plain on/off light, but let House Lights do the scheduling.
 
 ## 7. HAYDEN app and voice
-Get the private key in House Lights under **Settings > HAYDEN connection > Show**.
+HAYDEN's **Outside lights** tab and the Hayden voice assistant control the lights through Home Assistant,
+so the House Lights key stays on the home box and never reaches a phone.
 
-Add it to `secrets.yaml` (File editor add-on), with the word `Bearer` in front:
-```yaml
-house_lights_key: "Bearer PASTE_KEY_HERE"
-```
-Then add this to `configuration.yaml` and restart Home Assistant:
-```yaml
-rest_command:
-  house_lights_look:
-    url: http://local-house-lights:8080/api/look
-    method: POST
-    headers:
-      Authorization: !secret house_lights_key
-    content_type: application/json
-    payload: '{"id":"{{ look }}"}'
-  house_lights_power:
-    url: http://local-house-lights:8080/api/power
-    method: POST
-    headers:
-      Authorization: !secret house_lights_key
-    content_type: application/json
-    payload: '{"on":{{ on | tojson }}}'
-```
-Scripts, automations, the HAYDEN app and the Hayden voice assistant can then call, for example,
-`rest_command.house_lights_look` with `look: h-xmas3`.
+1. Get the private key in House Lights under **Settings > HAYDEN connection > Show**.
+2. Open `\\hayden\config\secrets.yaml` in Notepad and add this line, with the word `Bearer` in front of the key:
+   ```yaml
+   house_lights_key: "Bearer PASTE_KEY_HERE"
+   ```
+3. Copy `homeassistant/packages/house_lights.yaml` from this repo into `\\hayden\config\packages\`
+   (the same folder as `hayden.yaml`; the `packages:` line in `configuration.yaml` is already there from the HAYDEN alerts setup).
+4. Developer tools > YAML > **Check configuration**, then **Restart**.
+5. Open HAYDEN > **Outside lights**. You'll see on/off, brightness, tonight's look and every look to tap.
+6. **Voice:** Settings > Voice assistants > Expose, and expose the scripts **Outside lights - set look** and
+   **Outside lights - on or off** (and brightness, if you like). Then you can say "Hey Jarvis, put the outside lights
+   on Christmas" or "turn off the outside lights".
+
+The package adds `sensor.house_lights` (on/off plus look, brightness and schedule), `sensor.house_lights_looks`,
+and the scripts `script.house_lights_look` (a look id or name), `script.house_lights_power` (`true`, `false` or
+`toggle`), `script.house_lights_brightness` (percent) and `script.house_lights_speed`. Automations can use them too.
 
 API (all calls need the key as `Authorization: Bearer <key>`):
 

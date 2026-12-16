@@ -3,12 +3,13 @@ import type { HassEntities, HassEntity } from 'home-assistant-js-websocket'
 import { Usage } from './Usage'
 import { Assistant } from './Assistant'
 import { Settings } from './Settings'
+import { OutsideLights } from './OutsideLights'
 import { METERS } from '../lib/meters'
 import type { HomeAlert, HomeApi } from '../lib/api'
 import { kidCanSee, ROLE_LABEL, type Role } from '../lib/roles'
 
-type Tab = 'home' | 'usage' | 'assistant' | 'settings'
-const TABS: Tab[] = ['home', 'usage', 'assistant', 'settings']
+type Tab = 'home' | 'outside' | 'usage' | 'assistant' | 'settings'
+const TABS: Tab[] = ['home', 'outside', 'usage', 'assistant', 'settings']
 const tabFromHash = (): Tab => TABS.find((t) => `#${t}` === location.hash) ?? 'home'
 
 type Props = {
@@ -80,12 +81,13 @@ export function Dashboard({ entities, userName, userId, role, api, demo, onToggl
 
       <nav className="tabs">
         <a href="#home" className={current === 'home' ? 'active' : ''}>Home</a>
+        <a href="#outside" className={current === 'outside' ? 'active' : ''}>Outside lights</a>
         <a href="#usage" className={current === 'usage' ? 'active' : ''}>Power and water</a>
         <a href="#assistant" className={current === 'assistant' ? 'active' : ''}>Hayden</a>
         {canManage && <a href="#settings" className={current === 'settings' ? 'active' : ''}>Settings</a>}
       </nav>
 
-      {current === 'usage' ? <Usage entities={entities} /> : current === 'assistant' ? <Assistant onAsk={onAsk} demo={demo} /> : current === 'settings' ? <Settings entities={entities} api={api} myId={userId} /> : <>
+      {current === 'outside' ? <OutsideLights entities={entities} api={api} /> : current === 'usage' ? <Usage entities={entities} /> : current === 'assistant' ? <Assistant onAsk={onAsk} demo={demo} /> : current === 'settings' ? <Settings entities={entities} api={api} myId={userId} /> : <>
 
       {alerts.length > 0 && (
         <section className="alerts" aria-label="Alerts">
