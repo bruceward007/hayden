@@ -6,7 +6,7 @@ Do these steps once the mini PC arrives. Each one only needs to be done once.
 1. Follow the official "Generic x86-64" guide: https://www.home-assistant.io/installation/generic-x86-64
 2. Plug the box into a network port on a **Google mesh** unit (the home network where the smart devices live),
    not into the ER605 or the Nighthawk. Home Assistant can only find and control devices on its own network.
-   Then then open `http://homeassistant.local:8123` from a PC on the home network.
+   Then open `http://homeassistant.local:8123` from a PC on the home network.
 3. Create the **owner** account (this is you). Add a separate account for each family member later
    (Settings > People). Turn off "Administrator" for anyone who shouldn't change settings.
 
