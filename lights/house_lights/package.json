@@ -1,0 +1,7 @@
+{
+  "name": "house-lights",
+  "private": true,
+  "type": "commonjs",
+  "description": "House Lights hub for WLED (no dependencies)",
+  "engines": { "node": ">=18" }
+}

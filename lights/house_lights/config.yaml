@@ -1,0 +1,21 @@
+name: House Lights
+version: "1.0.0"
+slug: house_lights
+description: Easy phone app, schedule and holiday calendar for the WLED permanent house lights
+url: https://github.com/bruceward007/hayden
+arch: [amd64, aarch64]
+init: false
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8080
+panel_icon: mdi:string-lights
+panel_title: House Lights
+ports:
+  8080/tcp: 8080
+ports_description:
+  8080/tcp: Lights app for phones (use the Tailscale address, never forward this port on the router)
+options:
+  reset_passcode: false
+schema:
+  reset_passcode: bool
