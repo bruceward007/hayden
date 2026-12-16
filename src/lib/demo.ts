@@ -26,6 +26,17 @@ export const demoEntities: HassEntities = Object.fromEntries(
     e('sensor.sensus_analytics_billing_cost', '38.75', { friendly_name: 'Water cost this period', unit_of_measurement: 'USD' }),
     e('sensor.sensus_analytics_meter_odometer', '1284500', { friendly_name: 'Water meter reading', unit_of_measurement: 'gal', device_class: 'water' }),
     e('sensor.sensus_analytics_last_read', new Date(Date.now() - 20 * 3600e3).toISOString(), { friendly_name: 'Last city reading', device_class: 'timestamp' }),
+    e('input_text.hayden_kids', 'u4', { friendly_name: 'HAYDEN kids' }),
+    e('input_boolean.hayden_alert_power_high', 'on', { friendly_name: 'Alert when power use is high' }),
+    e('input_boolean.hayden_alert_power_daily', 'off', { friendly_name: 'Alert when daily electricity is high' }),
+    e('input_boolean.hayden_alert_water_daily', 'on', { friendly_name: 'Alert when daily water use is high' }),
+    e('input_boolean.hayden_alert_lights_late', 'on', { friendly_name: 'Alert when lights are left on late' }),
+    e('input_boolean.hayden_alert_meter_stale', 'on', { friendly_name: 'Alert when city water data stops updating' }),
+    e('input_number.hayden_power_high_kw', '8.0', { friendly_name: 'High power limit', min: 1, max: 30, step: 0.5, unit_of_measurement: 'kW' }),
+    e('input_number.hayden_power_daily_kwh', '40.0', { friendly_name: 'Daily electricity limit', min: 5, max: 200, step: 1, unit_of_measurement: 'kWh' }),
+    e('input_number.hayden_water_daily_gal', '400.0', { friendly_name: 'Daily water limit', min: 50, max: 2000, step: 10, unit_of_measurement: 'gal' }),
+    e('input_datetime.hayden_lights_late_time', '23:00:00', { friendly_name: 'Lights left on check time', has_date: false, has_time: true }),
+    e('lock.front_door', 'locked', { friendly_name: 'Front door' }),
   ].map((x) => [x.entity_id, x]),
 )
 

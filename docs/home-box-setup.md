@@ -91,7 +91,34 @@ kitchen") are handled on the box; other questions go to Claude.
    Assistant finds it. Pick the Hayden assistant and a wake word ("Okay Nabu" or "Hey Jarvis"; a custom "Hey Hayden"
    is possible later but takes model training).
 
-## 7. Install the HAYDEN app
+## 7. Alerts and family
+**Phone alerts** arrive through the free Home Assistant Companion app.
+1. On each phone, install **Home Assistant** (App Store or Google Play). With Tailscale on, enter the server address
+   `http://hayden`, sign in with that person's own account, and allow notifications.
+2. Copy `homeassistant/packages/hayden.yaml` from this repo to `\\hayden\config\packages\hayden.yaml` (make the
+   `packages` folder if needed). In `configuration.yaml`, add:
+   ```yaml
+   homeassistant:
+     packages: !include_dir_named packages
+   ```
+   Then restart Home Assistant.
+3. Developer tools > Actions, and type `notify.mobile_app` to see each phone's name. Add the phones that should
+   get alerts to the `targets:` list in `hayden.yaml`, for example `targets: [mobile_app_bruces_phone]`.
+   Then Developer tools > YAML > **Scripts** to reload.
+4. In HAYDEN, open **Settings**. Turn alerts on or off, set limits, and press **Send a test alert**.
+   Alerts also show as banners on HAYDEN's Home tab.
+
+**Family accounts** are Home Assistant users, so each person has their own login.
+1. Home Assistant > Settings > People > **Add person**. Turn on "Allow login", choose a username, and let them set
+   their own password. Leave "Administrator" off.
+2. In HAYDEN > Settings > Family, pick their role:
+   - **Admin**: everything, including settings and family.
+   - **Adult**: uses everything, but can't change settings.
+   - **Kid**: lights, usage and Hayden only. Doors, cameras, alarm and garage are hidden.
+3. The Kid role hides things in HAYDEN. Real protection for door locks comes later, with a PIN on the lock itself,
+   and by never exposing locks to the voice assistant.
+
+## 8. Install the HAYDEN app
 1. On a PC: `npm install && npm run build`.
 2. Install the **Samba share** add-on, open `\\hayden\config`, create a `www\hayden` folder, and copy everything in `dist\` into it.
 3. Open `http://hayden:8123/local/hayden/index.html` and sign in.

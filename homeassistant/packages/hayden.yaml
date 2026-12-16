@@ -1,0 +1,172 @@
+# HAYDEN package: helpers and automations for alerts and family roles.
+# Install: copy this file to /config/packages/hayden.yaml and add to configuration.yaml:
+#   homeassistant:
+#     packages: !include_dir_named packages
+# Then restart Home Assistant. The HAYDEN app's Settings tab controls everything below.
+
+input_text:
+  # Names of Home Assistant users who get the Kid role in HAYDEN, separated by commas.
+  hayden_kids:
+    name: HAYDEN kids
+    max: 255
+    initial: ""
+
+input_boolean:
+  hayden_alert_power_high:
+    name: Alert when power use is high
+    icon: mdi:flash-alert
+  hayden_alert_power_daily:
+    name: Alert when daily electricity is high
+    icon: mdi:lightning-bolt
+  hayden_alert_water_daily:
+    name: Alert when daily water use is high
+    icon: mdi:water-alert
+  hayden_alert_lights_late:
+    name: Alert when lights are left on late
+    icon: mdi:lightbulb-alert
+  hayden_alert_meter_stale:
+    name: Alert when city water data stops updating
+    icon: mdi:water-off
+
+input_number:
+  hayden_power_high_kw:
+    name: High power limit
+    min: 1
+    max: 30
+    step: 0.5
+    unit_of_measurement: kW
+    initial: 8
+  hayden_power_daily_kwh:
+    name: Daily electricity limit
+    min: 5
+    max: 200
+    step: 1
+    unit_of_measurement: kWh
+    initial: 40
+  hayden_water_daily_gal:
+    name: Daily water limit
+    min: 50
+    max: 2000
+    step: 10
+    unit_of_measurement: gal
+    initial: 400
+
+input_datetime:
+  hayden_lights_late_time:
+    name: Lights left on check time
+    has_date: false
+    has_time: true
+    initial: "23:00:00"
+
+script:
+  hayden_notify:
+    alias: HAYDEN send alert
+    mode: queued
+    fields:
+      title: { description: Alert title }
+      message: { description: Alert text }
+    sequence:
+      - variables:
+          # Phones that get alerts. After installing the Home Assistant Companion app on a phone,
+          # its service appears in Developer tools > Actions as notify.mobile_app_<phone_name>.
+          # Add each one here (without "notify.").
+          targets: []
+      - repeat:
+          for_each: "{{ targets }}"
+          sequence:
+            - action: "notify.{{ repeat.item }}"
+              data:
+                title: "{{ title }}"
+                message: "{{ message }}"
+      # Also shown in Home Assistant's notification bell and in HAYDEN.
+      - action: persistent_notification.create
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
+          notification_id: "hayden_{{ now().timestamp() | int }}"
+
+automation:
+  - id: hayden_alert_power_high
+    alias: HAYDEN alert - power use high
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.home_power
+        above: input_number.hayden_power_high_kw
+        for: "00:10:00"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.hayden_alert_power_high
+        state: "on"
+    actions:
+      - action: script.hayden_notify
+        data:
+          title: High power use
+          message: "The house has used over {{ states('input_number.hayden_power_high_kw') }} kW for 10 minutes (now {{ states('sensor.home_power') }} kW)."
+
+  - id: hayden_alert_power_daily
+    alias: HAYDEN alert - daily electricity high
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.electricity_today
+        above: input_number.hayden_power_daily_kwh
+    conditions:
+      - condition: state
+        entity_id: input_boolean.hayden_alert_power_daily
+        state: "on"
+    actions:
+      - action: script.hayden_notify
+        data:
+          title: Electricity use high today
+          message: "Today's electricity passed {{ states('input_number.hayden_power_daily_kwh') }} kWh."
+
+  - id: hayden_alert_water_daily
+    alias: HAYDEN alert - daily water high
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.sensus_analytics_daily_usage
+        above: input_number.hayden_water_daily_gal
+    conditions:
+      - condition: state
+        entity_id: input_boolean.hayden_alert_water_daily
+        state: "on"
+    actions:
+      - action: script.hayden_notify
+        data:
+          title: High water use
+          message: "The city's latest day shows {{ states('sensor.sensus_analytics_daily_usage') | int(0) }} gallons, over your {{ states('input_number.hayden_water_daily_gal') | int(0) }} gallon limit. Check for leaks or running sprinklers."
+
+  - id: hayden_alert_lights_late
+    alias: HAYDEN alert - lights left on late
+    triggers:
+      - trigger: time
+        at: input_datetime.hayden_lights_late_time
+    conditions:
+      - condition: state
+        entity_id: input_boolean.hayden_alert_lights_late
+        state: "on"
+      - condition: template
+        value_template: "{{ states.light | selectattr('state', 'eq', 'on') | list | count > 0 }}"
+    actions:
+      - action: script.hayden_notify
+        data:
+          title: Lights still on
+          message: "Still on: {{ states.light | selectattr('state', 'eq', 'on') | map(attribute='name') | join(', ') }}."
+
+  - id: hayden_alert_meter_stale
+    alias: HAYDEN alert - city water data stale
+    triggers:
+      - trigger: time
+        at: "09:00:00"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.hayden_alert_meter_stale
+        state: "on"
+      - condition: template
+        value_template: >
+          {% set t = as_datetime(states('sensor.sensus_analytics_last_read')) %}
+          {{ t is not none and (now() - t).total_seconds() > 48 * 3600 }}
+    actions:
+      - action: script.hayden_notify
+        data:
+          title: Water data not updating
+          message: "No new water reading from Salem City for over 2 days. The Sensus login may need checking."

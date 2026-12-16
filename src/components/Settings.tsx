@@ -1,0 +1,183 @@
+import { useEffect, useState } from 'react'
+import type { HassEntities } from 'home-assistant-js-websocket'
+import type { FamilyUser, HomeApi } from '../lib/api'
+import { KIDS_ENTITY, kidIds, ROLE_HELP, ROLE_LABEL, roleOf, type Role } from '../lib/roles'
+
+type Limit = { entity: string; kind: 'number' | 'time' }
+const ALERTS: { toggle: string; title: string; detail: string; limit?: Limit }[] = [
+  { toggle: 'input_boolean.hayden_alert_power_high', title: 'High power use', detail: 'Power stays above this for 10 minutes', limit: { entity: 'input_number.hayden_power_high_kw', kind: 'number' } },
+  { toggle: 'input_boolean.hayden_alert_power_daily', title: 'Big electricity day', detail: "Today's electricity passes this", limit: { entity: 'input_number.hayden_power_daily_kwh', kind: 'number' } },
+  { toggle: 'input_boolean.hayden_alert_water_daily', title: 'High water use', detail: "The city's daily water total passes this", limit: { entity: 'input_number.hayden_water_daily_gal', kind: 'number' } },
+  { toggle: 'input_boolean.hayden_alert_lights_late', title: 'Lights left on', detail: 'Any light still on at this time', limit: { entity: 'input_datetime.hayden_lights_late_time', kind: 'time' } },
+  { toggle: 'input_boolean.hayden_alert_meter_stale', title: 'Water data stopped', detail: 'No new city water reading for 2 days' },
+]
+
+type Props = { entities: HassEntities; api: HomeApi; myId: string | null }
+
+export function Settings({ entities, api, myId }: Props) {
+  const installed = ALERTS.some((a) => entities[a.toggle])
+  const [sent, setSent] = useState(false)
+
+  return (
+    <>
+      <section>
+        <h2>Alerts</h2>
+        {!installed ? (
+          <p className="empty">
+            Alerts need the HAYDEN package on the home box. See "Alerts and family" in the setup guide.
+          </p>
+        ) : (
+          <>
+            <div className="rows">
+              {ALERTS.map((a) => (
+                <AlertRow key={a.toggle} alert={a} entities={entities} api={api} />
+              ))}
+            </div>
+            <div className="row-actions">
+              <button
+                className="ghost"
+                onClick={async () => {
+                  await api.call('script', 'hayden_notify', { title: 'Test alert', message: 'HAYDEN alerts are working.' })
+                  setSent(true)
+                  setTimeout(() => setSent(false), 3000)
+                }}
+              >
+                {sent ? 'Sent' : 'Send a test alert'}
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+
+      <Family entities={entities} api={api} myId={myId} />
+    </>
+  )
+}
+
+function AlertRow({ alert, entities, api }: { alert: (typeof ALERTS)[number]; entities: HassEntities; api: HomeApi }) {
+  const t = entities[alert.toggle]
+  const limit = alert.limit ? entities[alert.limit.entity] : undefined
+  const on = t?.state === 'on'
+  const [draft, setDraft] = useState<string | null>(null)
+  if (!t) return null
+  const unit = (limit?.attributes.unit_of_measurement as string) ?? ''
+
+  function save(v: string) {
+    setDraft(null)
+    if (!alert.limit || v === '' || v === limit?.state) return
+    if (alert.limit.kind === 'time') void api.call('input_datetime', 'set_datetime', { entity_id: alert.limit.entity, time: v.length === 5 ? `${v}:00` : v })
+    else void api.call('input_number', 'set_value', { entity_id: alert.limit.entity, value: Number(v) })
+  }
+
+  return (
+    <div className={`row ${on ? '' : 'off'}`}>
+      <div className="row-text">
+        <div className="row-title">{alert.title}</div>
+        <div className="row-detail">{alert.detail}</div>
+      </div>
+      {limit && (
+        <label className="limit">
+          <input
+            type={alert.limit!.kind === 'time' ? 'time' : 'number'}
+            min={limit.attributes.min as number | undefined}
+            max={limit.attributes.max as number | undefined}
+            step={limit.attributes.step as number | undefined}
+            value={draft ?? (alert.limit!.kind === 'time' ? limit.state.slice(0, 5) : String(Number(limit.state)))}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={(e) => save(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+            aria-label={`${alert.title} limit`}
+          />
+          {unit && <span className="unit">{unit}</span>}
+        </label>
+      )}
+      <button
+        role="switch"
+        aria-checked={on}
+        aria-label={alert.title}
+        className={`switch ${on ? 'on' : ''}`}
+        onClick={() => void api.call('input_boolean', 'toggle', { entity_id: alert.toggle })}
+      >
+        <span />
+      </button>
+    </div>
+  )
+}
+
+function Family({ entities, api, myId }: Props) {
+  const [users, setUsers] = useState<FamilyUser[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  async function load() {
+    try {
+      const all = await api.listUsers()
+      setUsers(all.filter((u) => !u.system_generated && u.is_active))
+    } catch {
+      setError('Only admins can see the family list.')
+    }
+  }
+  useEffect(() => {
+    void load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api])
+
+  async function setRole(u: FamilyUser, role: Role) {
+    const kids = new Set(kidIds(entities))
+    if (role === 'kid') kids.add(u.id)
+    else kids.delete(u.id)
+    await api.setAdmin(u.id, role === 'admin')
+    if (entities[KIDS_ENTITY]) await api.call('input_text', 'set_value', { entity_id: KIDS_ENTITY, value: [...kids].join(',') })
+    await load()
+  }
+
+  return (
+    <section>
+      <h2>Family</h2>
+      {error && <p className="empty">{error}</p>}
+      {users && (
+        <div className="rows">
+          {users.map((u) => {
+            const role = roleOf(u, entities)
+            const fixed = u.is_owner || u.id === myId
+            return (
+              <div key={u.id} className="row">
+                <div className="avatar" aria-hidden>
+                  {u.name.slice(0, 1).toUpperCase()}
+                </div>
+                <div className="row-text">
+                  <div className="row-title">
+                    {u.name}
+                    {u.id === myId && <span className="muted"> (you)</span>}
+                  </div>
+                  <div className="row-detail">{ROLE_HELP[role]}</div>
+                </div>
+                {fixed ? (
+                  <span className="badge">{ROLE_LABEL[role]}</span>
+                ) : (
+                  <select value={role} onChange={(e) => void setRole(u, e.target.value as Role)} aria-label={`${u.name}'s role`}>
+                    {(['admin', 'adult', 'kid'] as Role[]).map((r) => (
+                      <option key={r} value={r} disabled={r === 'kid' && !entities[KIDS_ENTITY]}>
+                        {ROLE_LABEL[r]}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+      <p className="note">
+        To add someone, create them in Home Assistant under People with "Allow login" on, then set their role here.
+        {api.peopleUrl && (
+          <>
+            {' '}
+            <a href={api.peopleUrl} target="_blank" rel="noreferrer">
+              Open People
+            </a>
+          </>
+        )}
+      </p>
+    </section>
+  )
+}

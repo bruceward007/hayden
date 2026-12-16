@@ -2,19 +2,26 @@ import { useEffect, useState } from 'react'
 import type { HassEntities, HassEntity } from 'home-assistant-js-websocket'
 import { Usage } from './Usage'
 import { Assistant } from './Assistant'
+import { Settings } from './Settings'
 import { METERS } from '../lib/meters'
+import type { HomeAlert, HomeApi } from '../lib/api'
+import { kidCanSee, ROLE_LABEL, type Role } from '../lib/roles'
 
-type Tab = 'home' | 'usage' | 'assistant'
-const tabFromHash = (): Tab => (location.hash === '#usage' ? 'usage' : location.hash === '#assistant' ? 'assistant' : 'home')
+type Tab = 'home' | 'usage' | 'assistant' | 'settings'
+const TABS: Tab[] = ['home', 'usage', 'assistant', 'settings']
+const tabFromHash = (): Tab => TABS.find((t) => `#${t}` === location.hash) ?? 'home'
 
 type Props = {
   entities: HassEntities
   userName: string
-  isAdmin: boolean
+  userId: string | null
+  role: Role
+  api: HomeApi
   demo: boolean
   onToggle: (entityId: string) => void
   onSignOut: () => void
   onAsk: (text: string) => Promise<string>
+  onViewAs?: (r: Role) => void
 }
 
 const name = (s: HassEntity) => (s.attributes.friendly_name as string) || s.entity_id
@@ -26,16 +33,21 @@ function greeting() {
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
 }
 
-export function Dashboard({ entities, userName, isAdmin, demo, onToggle, onSignOut, onAsk }: Props) {
+export function Dashboard({ entities, userName, userId, role, api, demo, onToggle, onSignOut, onAsk, onViewAs }: Props) {
   const [tab, setTab] = useState<Tab>(tabFromHash)
   useEffect(() => {
     const on = () => setTab(tabFromHash())
     addEventListener('hashchange', on)
     return () => removeEventListener('hashchange', on)
   }, [])
-  const all = Object.values(entities)
+  const [alerts, setAlerts] = useState<HomeAlert[]>([])
+  useEffect(() => api.watchAlerts(setAlerts), [api])
+  const canManage = role === 'owner' || role === 'admin'
+  const current: Tab = tab === 'settings' && !canManage ? 'home' : tab
+  const all = Object.values(entities).filter((s) => role !== 'kid' || kidCanSee(s.entity_id))
   const toggles = all.filter((s) => /^(light|switch|fan)\./.test(s.entity_id))
   const summary = [entities[METERS.power.now], entities[METERS.power.today], entities[METERS.water.daily]].filter(Boolean)
+  const locks = all.filter((s) => s.entity_id.startsWith('lock.'))
   const climate = all.filter((s) => ['temperature', 'humidity'].includes(dc(s) ?? ''))
 
   return (
@@ -49,7 +61,17 @@ export function Dashboard({ entities, userName, isAdmin, demo, onToggle, onSignO
         </div>
         <div className="who">
           {demo && <span className="badge demo">Demo</span>}
-          {isAdmin && <span className="badge">Admin</span>}
+          {onViewAs ? (
+            <select className="viewas" value={role} onChange={(e) => onViewAs(e.target.value as Role)} aria-label="View the demo as">
+              {(['owner', 'adult', 'kid'] as Role[]).map((r) => (
+                <option key={r} value={r}>
+                  View as {ROLE_LABEL[r]}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="badge">{ROLE_LABEL[role]}</span>
+          )}
           <button className="ghost" onClick={onSignOut}>
             {demo ? 'Exit demo' : 'Sign out'}
           </button>
@@ -57,12 +79,31 @@ export function Dashboard({ entities, userName, isAdmin, demo, onToggle, onSignO
       </header>
 
       <nav className="tabs">
-        <a href="#home" className={tab === 'home' ? 'active' : ''}>Home</a>
-        <a href="#usage" className={tab === 'usage' ? 'active' : ''}>Power and water</a>
-        <a href="#assistant" className={tab === 'assistant' ? 'active' : ''}>Hayden</a>
+        <a href="#home" className={current === 'home' ? 'active' : ''}>Home</a>
+        <a href="#usage" className={current === 'usage' ? 'active' : ''}>Power and water</a>
+        <a href="#assistant" className={current === 'assistant' ? 'active' : ''}>Hayden</a>
+        {canManage && <a href="#settings" className={current === 'settings' ? 'active' : ''}>Settings</a>}
       </nav>
 
-      {tab === 'usage' ? <Usage entities={entities} /> : tab === 'assistant' ? <Assistant onAsk={onAsk} demo={demo} /> : <>
+      {current === 'usage' ? <Usage entities={entities} /> : current === 'assistant' ? <Assistant onAsk={onAsk} demo={demo} /> : current === 'settings' ? <Settings entities={entities} api={api} myId={userId} /> : <>
+
+      {alerts.length > 0 && (
+        <section className="alerts" aria-label="Alerts">
+          {alerts.slice(0, 5).map((a) => (
+            <div key={a.id} className="alert">
+              <div className="row-text">
+                <div className="row-title">{a.title}</div>
+                <div className="row-detail">
+                  {a.message} <span className="when">{new Date(a.created).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</span>
+                </div>
+              </div>
+              <button className="ghost small" onClick={() => void api.call('persistent_notification', 'dismiss', { notification_id: a.id })}>
+                Dismiss
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
 
       <section>
         <h2>Power and water</h2>
@@ -109,6 +150,20 @@ export function Dashboard({ entities, userName, isAdmin, demo, onToggle, onSignO
         )}
       </section>
 
+      {locks.length > 0 && (
+        <section>
+          <h2>Doors</h2>
+          <div className="grid">
+            {locks.map((s) => (
+              <div key={s.entity_id} className="tile">
+                <div className="label">{name(s)}</div>
+                <div className="state">{s.state === 'locked' ? 'Locked' : s.state === 'unlocked' ? 'Unlocked' : s.state}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {climate.length > 0 && (
         <section>
           <h2>Climate</h2>
@@ -129,7 +184,7 @@ export function Dashboard({ entities, userName, isAdmin, demo, onToggle, onSignO
       <section>
         <h2>Coming later</h2>
         <div className="grid">
-          {['Cameras', 'Door locks'].map((t) => (
+          {(locks.length ? ['Cameras'] : ['Cameras', 'Door locks']).map((t) => (
             <div key={t} className="tile soon">
               <div className="label">{t}</div>
               <div className="state">Planned</div>
