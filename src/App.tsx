@@ -117,7 +117,7 @@ export default function App() {
 }
 
 function Setup({ error, onConnect, onDemo }: { error?: string; onConnect: (url: string) => void; onDemo: () => void }) {
-  const [url, setUrl] = useState(savedHassUrl() ?? 'http://hayden:8123')
+  const [url, setUrl] = useState(savedHassUrl() ?? (location.pathname.startsWith('/local/') ? location.origin : 'http://hayden:8123'))
   return (
     <div className="center">
       <form
