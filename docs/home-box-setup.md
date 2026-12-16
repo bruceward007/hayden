@@ -102,10 +102,8 @@ kitchen") are handled on the box; other questions go to Claude.
      packages: !include_dir_named packages
    ```
    Then restart Home Assistant.
-3. Developer tools > Actions, and type `notify.mobile_app` to see each phone's name. Add the phones that should
-   get alerts to the `targets:` list in `hayden.yaml`, for example `targets: [mobile_app_bruces_phone]`.
-   Then Developer tools > YAML > **Scripts** to reload.
-4. In HAYDEN, open **Settings**. Turn alerts on or off, set limits, and press **Send a test alert**.
+3. In HAYDEN, open **Settings**. Under **Who gets alerts**, switch on the admins' phones. Turn alerts on or off,
+   set limits, and press **Send a test alert**.
    Alerts also show as banners on HAYDEN's Home tab.
 
 **Family accounts** are Home Assistant users, so each person has their own login.

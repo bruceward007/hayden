@@ -1,4 +1,4 @@
-import { callService, type Connection, type HassEntities, type HassEntity } from 'home-assistant-js-websocket'
+import { callService, getServices, type Connection, type HassEntities, type HassEntity } from 'home-assistant-js-websocket'
 
 export type FamilyUser = {
   id: string
@@ -17,6 +17,8 @@ export type HomeApi = {
   listUsers(): Promise<FamilyUser[]>
   setAdmin(userId: string, admin: boolean): Promise<void>
   watchAlerts(cb: (alerts: HomeAlert[]) => void): () => void
+  /** Phones with the Home Assistant app, as notify service names (mobile_app_...). */
+  listPhones(): Promise<string[]>
   peopleUrl: string | null
 }
 
@@ -56,6 +58,10 @@ export function haApi(conn: Connection, hassUrl: string): HomeApi {
       )
       return () => void unsub.then((u) => u())
     },
+    async listPhones() {
+      const services = await getServices(conn)
+      return Object.keys(services.notify ?? {}).filter((s) => s.startsWith('mobile_app_')).sort()
+    },
     peopleUrl: `${hassUrl}/config/person`,
   }
 }
@@ -67,9 +73,9 @@ export function demoApi(
 ): HomeApi {
   let users: FamilyUser[] = [
     { id: 'u1', name: 'Bruce', is_owner: true, is_active: true, system_generated: false, group_ids: ['system-admin'] },
-    { id: 'u2', name: 'Partner', is_owner: false, is_active: true, system_generated: false, group_ids: ['system-admin'] },
-    { id: 'u3', name: 'Teen', is_owner: false, is_active: true, system_generated: false, group_ids: ['system-users'] },
-    { id: 'u4', name: 'Kid', is_owner: false, is_active: true, system_generated: false, group_ids: ['system-users'] },
+    { id: 'u2', name: 'Leisa', is_owner: false, is_active: true, system_generated: false, group_ids: ['system-admin'] },
+    { id: 'u3', name: 'Hayden', is_owner: false, is_active: true, system_generated: false, group_ids: ['system-admin'] },
+    { id: 'u4', name: 'Megan', is_owner: false, is_active: true, system_generated: false, group_ids: ['system-users'] },
   ]
   let alerts: HomeAlert[] = [
     {
@@ -113,6 +119,9 @@ export function demoApi(
       listeners.add(cb)
       cb(alerts)
       return () => listeners.delete(cb)
+    },
+    async listPhones() {
+      return ['mobile_app_bruces_phone', 'mobile_app_leisas_phone', 'mobile_app_haydens_phone', 'mobile_app_megans_phone']
     },
     peopleUrl: null,
   }

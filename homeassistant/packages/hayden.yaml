@@ -11,6 +11,11 @@ input_text:
     max: 255
     initial: ""
 
+  # Phones that get alerts (notify service names, comma separated). Chosen in HAYDEN > Settings.
+  hayden_alert_phones:
+    name: HAYDEN alert phones
+    max: 255
+
 input_boolean:
   hayden_alert_power_high:
     name: Alert when power use is high
@@ -67,10 +72,10 @@ script:
       message: { description: Alert text }
     sequence:
       - variables:
-          # Phones that get alerts. After installing the Home Assistant Companion app on a phone,
-          # its service appears in Developer tools > Actions as notify.mobile_app_<phone_name>.
-          # Add each one here (without "notify.").
-          targets: []
+          # Phones picked in HAYDEN > Settings > "Who gets alerts".
+          targets: >
+            {{ states('input_text.hayden_alert_phones').split(',')
+               | map('trim') | select('match', '^mobile_app_') | list }}
       - repeat:
           for_each: "{{ targets }}"
           sequence:

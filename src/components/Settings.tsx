@@ -49,6 +49,8 @@ export function Settings({ entities, api, myId }: Props) {
         )}
       </section>
 
+      {installed && <Phones entities={entities} api={api} />}
+
       <Family entities={entities} api={api} myId={myId} />
     </>
   )
@@ -178,6 +180,59 @@ function Family({ entities, api, myId }: Props) {
           </>
         )}
       </p>
+    </section>
+  )
+}
+
+const PHONES_ENTITY = 'input_text.hayden_alert_phones'
+const phoneLabel = (svc: string) =>
+  svc.replace(/^mobile_app_/, '').split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+
+function Phones({ entities, api }: { entities: HassEntities; api: HomeApi }) {
+  const [phones, setPhones] = useState<string[] | null>(null)
+  useEffect(() => {
+    api.listPhones().then(setPhones, () => setPhones([]))
+  }, [api])
+  if (!entities[PHONES_ENTITY]) return null
+  const chosen = new Set(
+    (entities[PHONES_ENTITY].state ?? '').split(',').map((s) => s.trim()).filter((s) => s.startsWith('mobile_app_')),
+  )
+
+  function flip(svc: string) {
+    const next = new Set(chosen)
+    if (next.has(svc)) next.delete(svc)
+    else next.add(svc)
+    void api.call('input_text', 'set_value', { entity_id: PHONES_ENTITY, value: [...next].join(',') })
+  }
+
+  return (
+    <section>
+      <h2>Who gets alerts</h2>
+      {phones === null ? null : phones.length === 0 ? (
+        <p className="empty">
+          No phones yet. Install the Home Assistant app on a phone and sign in, and it will appear here.
+        </p>
+      ) : (
+        <div className="rows">
+          {phones.map((svc) => (
+            <div key={svc} className="row">
+              <div className="row-text">
+                <div className="row-title">{phoneLabel(svc)}</div>
+              </div>
+              <button
+                role="switch"
+                aria-checked={chosen.has(svc)}
+                aria-label={`Send alerts to ${phoneLabel(svc)}`}
+                className={`switch ${chosen.has(svc) ? 'on' : ''}`}
+                onClick={() => flip(svc)}
+              >
+                <span />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="note">Alerts go to admins' phones. Every alert also shows on HAYDEN's Home tab.</p>
     </section>
   )
 }
