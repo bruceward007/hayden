@@ -48,7 +48,9 @@ export function OutsideLights({ entities, api }: { entities: HassEntities; api: 
   const [bri, setBri] = useState<number | null>(null)
   const [speed, setSpeed] = useState<number | null>(null)
 
-  useEffect(() => setPending(null), [s.current, st?.state])
+  useEffect(() => {
+    setPending(null)
+  }, [s.current, st?.state])
 
   if (!st) {
     return (
@@ -194,7 +196,9 @@ function ScheduleCard({
   const [saved, setSaved] = useState(false)
   const key = JSON.stringify(schedule)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => setDraft(schedule), [key])
+  useEffect(() => {
+    setDraft(schedule)
+  }, [key])
   const dirty = JSON.stringify(draft) !== key
 
   async function save(d: Schedule) {

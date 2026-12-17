@@ -31,7 +31,10 @@ export function Assistant({ onAsk, demo }: Props) {
   const rec = useRef<Recognition | null>(null)
   const end = useRef<HTMLDivElement>(null)
 
-  useEffect(() => end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), [log])
+  useEffect(() => {
+    // Newer Chrome returns a Promise here, which React must not see as a cleanup function.
+    void end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [log])
 
   async function send(q: string) {
     q = q.trim()

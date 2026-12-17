@@ -135,7 +135,9 @@ export function demoApi(
     watchAlerts(cb) {
       listeners.add(cb)
       cb(alerts)
-      return () => listeners.delete(cb)
+      return () => {
+        listeners.delete(cb)
+      }
     },
     async listPhones() {
       return ['mobile_app_bruces_phone', 'mobile_app_leisas_phone', 'mobile_app_haydens_phone', 'mobile_app_megans_phone']

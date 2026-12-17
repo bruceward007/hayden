@@ -80,12 +80,25 @@ type ConversationResult = {
 }
 
 /** Sends a sentence to Home Assistant's Assist (which can hand off to Claude) and returns its spoken reply. */
+let agentId: Promise<string | undefined> | null = null
+
+/** The conversation agent of the preferred Assist pipeline (the "Hayden" assistant, e.g. Claude). */
+function preferredAgent(conn: Connection) {
+  agentId ??= conn
+    .sendMessagePromise<{ pipelines: { id: string; conversation_engine: string }[]; preferred_pipeline: string | null }>({
+      type: 'assist_pipeline/pipeline/list',
+    })
+    .then((r) => r.pipelines.find((p) => p.id === r.preferred_pipeline)?.conversation_engine || undefined)
+    .catch(() => undefined)
+  return agentId
+}
+
 export async function ask(conn: Connection, text: string, conversationId: string | null) {
   const r = await conn.sendMessagePromise<ConversationResult>({
     type: 'conversation/process',
     text,
     conversation_id: conversationId ?? undefined,
-    language: navigator.language || 'en',
+    agent_id: await preferredAgent(conn),
   })
   return { reply: r.response.speech?.plain?.speech ?? 'Done.', conversationId: r.conversation_id }
 }

@@ -42,7 +42,10 @@ export function Dashboard({ entities, userName, userId, role, api, demo, onToggl
     return () => removeEventListener('hashchange', on)
   }, [])
   const [alerts, setAlerts] = useState<HomeAlert[]>([])
-  useEffect(() => (role === 'owner' || role === 'admin' ? api.watchAlerts(setAlerts) : setAlerts([])), [api, role])
+  useEffect(() => {
+    if (role === 'owner' || role === 'admin') return api.watchAlerts(setAlerts)
+    setAlerts([])
+  }, [api, role])
   const canManage = role === 'owner' || role === 'admin'
   const current: Tab = tab === 'settings' && !canManage ? 'home' : tab
   const all = Object.values(entities).filter((s) => role !== 'kid' || kidCanSee(s.entity_id))
